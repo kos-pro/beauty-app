@@ -24,6 +24,22 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 90px;
     }
+    .loader-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(2px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999;
+    }
+    .loader-box {
+      background: var(--card); padding: 20px 26px; border-radius: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    }
+    .spinner {
+      width: 34px; height: 34px; border: 3.5px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+    .loader-text { font-size: 14px; font-weight: 600; color: var(--text); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
     .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
     .header-left { display: flex; align-items: center; gap: 12px; }
     .avatar {
@@ -97,6 +113,13 @@
 </head>
 <body>
 
+  <div class="loader-overlay" id="loader">
+    <div class="loader-box">
+      <div class="spinner"></div>
+      <div class="loader-text" id="loader-text">Загружаем расписание...</div>
+    </div>
+  </div>
+
   <div class="header">
     <div class="header-left">
       <div class="avatar" id="master-avatar">А</div>
@@ -105,7 +128,7 @@
         <div class="master-sub" id="master-sub"></div>
       </div>
     </div>
-    <a href="admin.html" class="admin-link">⚙️ Админ</a>
+    <a href="admin.html" class="admin-link" onclick="Platform.haptic('light')">⚙️ Админ</a>
   </div>
 
   <div id="step-select">
@@ -120,7 +143,7 @@
   </div>
 
   <div id="step-confirm" class="hidden">
-    <div class="back-link" onclick="showStep('select')">← Изменить время</div>
+    <div class="back-link" onclick="Platform.haptic('light'); showStep('select')">← Изменить время</div>
     <div class="card">
       <div class="service-meta">Ваша запись:</div>
       <div class="service-name" id="sum-service" style="margin-top:4px;"></div>
@@ -146,7 +169,7 @@
     <h2 id="success-title" style="margin-bottom:8px;">Вы записаны!</h2>
     <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:16px;"></p>
     <div class="address-box hidden" id="success-address"></div>
-    <button class="btn" onclick="resetAndBack()">На главную</button>
+    <button class="btn" onclick="Platform.haptic('light'); resetAndBack()">На главную</button>
   </div>
 
   <div class="bottom-bar" id="bottom-bar">
@@ -156,28 +179,40 @@
   <script>
     const currentUser = Platform.init();
     if (currentUser.name) document.getElementById('client-name').value = currentUser.name;
-    
+
     let PROFILE = null;
     let SERVICES = [];
     let SCHEDULE = [];
     let state = { service: null, dateIdx: 0, slot: null };
 
-    async function init() {
-      const data = await API.getMasterPublic();
-      PROFILE = data.profile;
-      SERVICES = data.services;
-      SCHEDULE = data.schedule;
-      state.service = SERVICES[0] || null;
+    function setLoading(show, text = 'Загрузка...') {
+      document.getElementById('loader-text').textContent = text;
+      document.getElementById('loader').classList.toggle('hidden', !show);
+    }
 
-      document.getElementById('master-avatar').textContent = (PROFILE.name || 'М')[0].toUpperCase();
-      document.getElementById('master-name').textContent = PROFILE.name;
-      document.getElementById('master-sub').textContent = PROFILE.publicLocation;
-      render();
+    async function init() {
+      setLoading(true, 'Загружаем расписание...');
+      try {
+        const data = await API.getMasterPublic();
+        PROFILE = data.profile;
+        SERVICES = data.services;
+        SCHEDULE = data.schedule;
+        state.service = SERVICES[0] || null;
+
+        document.getElementById('master-avatar').textContent = (PROFILE.name || 'М')[0].toUpperCase();
+        document.getElementById('master-name').textContent = PROFILE.name;
+        document.getElementById('master-sub').textContent = PROFILE.publicLocation;
+        render();
+      } catch (e) {
+        alert('Ошибка загрузки: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
     }
 
     function render() {
       document.getElementById('services-list').innerHTML = SERVICES.map(s => `
-        <div class="card ${state.service?.id === s.id ? 'selected' : ''}" onclick="pickService(${s.id})">
+        <div class="card ${String(state.service?.id) === String(s.id) ? 'selected' : ''}" onclick="pickService('${s.id}')">
           <div class="row">
             <div>
               <div class="service-name">${s.name}</div>
@@ -224,9 +259,9 @@
       }
     }
 
-    function pickService(id) { state.service = SERVICES.find(s => s.id === id); render(); }
-    function pickDate(i) { state.dateIdx = i; state.slot = null; render(); }
-    function pickSlot(t) { state.slot = t; render(); }
+    function pickService(id) { Platform.haptic('light'); state.service = SERVICES.find(s => String(s.id) === String(id)); render(); }
+    function pickDate(i) { Platform.haptic('light'); state.dateIdx = i; state.slot = null; render(); }
+    function pickSlot(t) { Platform.haptic('medium'); state.slot = t; render(); }
 
     function showStep(name) {
       ['select', 'confirm', 'success'].forEach(s => document.getElementById('step-' + s).classList.add('hidden'));
@@ -236,6 +271,7 @@
     }
 
     function goToConfirm() {
+      Platform.haptic('medium');
       const d = SCHEDULE[state.dateIdx];
       document.getElementById('sum-service').textContent = state.service.name;
       document.getElementById('sum-datetime').textContent = `${d.label} в ${state.slot}`;
@@ -261,9 +297,10 @@
       if (digits.length < 10) {
         phoneEl.classList.add('error'); document.getElementById('err-phone').style.display = 'block'; valid = false;
       }
-      if (!valid) return;
+      if (!valid) { Platform.haptic('error'); return; }
 
       const d = SCHEDULE[state.dateIdx];
+      setLoading(true, 'Сохраняем запись...');
       try {
         const res = await API.createBooking({
           serviceId: state.service.id,
@@ -274,6 +311,7 @@
           comment: document.getElementById('client-comment').value.trim()
         });
 
+        Platform.haptic('success');
         document.getElementById('success-title').textContent = 'Вы записаны!';
         document.getElementById('success-desc').textContent = `${state.service.name} — ${d.label} в ${state.slot}.`;
         const addrEl = document.getElementById('success-address');
@@ -285,19 +323,28 @@
         }
         showStep('success');
       } catch (err) {
+        Platform.haptic('error');
         const errBox = document.getElementById('api-error');
         errBox.textContent = err.message;
         errBox.style.display = 'block';
+      } finally {
+        setLoading(false);
       }
     }
 
     async function joinWaitlist() {
       const d = SCHEDULE[state.dateIdx];
-      await API.joinWaitlist({ dateIso: d.iso, name: 'Клиент', phone: '' });
-      document.getElementById('success-title').textContent = 'Вы в листе ожидания';
-      document.getElementById('success-desc').textContent = `Как только освободится окошко на ${d.label}, бот сразу пришлёт уведомление.`;
-      document.getElementById('success-address').classList.add('hidden');
-      showStep('success');
+      setLoading(true, 'Записываем в лист ожидания...');
+      try {
+        await API.joinWaitlist({ dateIso: d.iso, name: currentUser.name || 'Клиент', phone: '' });
+        Platform.haptic('success');
+        document.getElementById('success-title').textContent = 'Вы в листе ожидания';
+        document.getElementById('success-desc').textContent = `Как только освободится окошко на ${d.label}, бот сразу пришлёт уведомление.`;
+        document.getElementById('success-address').classList.add('hidden');
+        showStep('success');
+      } finally {
+        setLoading(false);
+      }
     }
 
     async function resetAndBack() {
