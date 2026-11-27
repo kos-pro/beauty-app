@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Админ-панель мастера</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="api.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #f4f4f7);
@@ -23,12 +24,13 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 85px;
     }
-    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .title { font-size: 20px; font-weight: 700; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; }
+    .title { font-size: 19px; font-weight: 700; }
     .btn-sm {
-      padding: 8px 14px; border-radius: 10px; border: none; background: var(--accent);
-      color: var(--accent-text); font-size: 14px; font-weight: 600; cursor: pointer;
+      padding: 8px 12px; border-radius: 10px; border: none; background: var(--accent);
+      color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none;
     }
+    .btn-ghost { background: transparent; color: var(--hint); border: 1px solid var(--border); }
     .card {
       background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
       border-left: 4px solid transparent;
@@ -37,7 +39,7 @@
     .card.confirmed { border-left-color: var(--green); }
     .card.pending { border-left-color: var(--orange); }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .time-badge { font-size: 16px; font-weight: 700; }
+    .time-badge { font-size: 15px; font-weight: 700; }
     .status { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
     .status.confirmed { background: rgba(52,199,89,0.15); color: var(--green); }
     .status.pending { background: rgba(255,149,0,0.15); color: var(--orange); }
@@ -97,7 +99,7 @@
     .modal-body {
       width: 100%; background: var(--card); border-radius: 20px 20px 0 0; padding: 20px;
     }
-    input {
+    input, select {
       width: 100%; padding: 12px; border-radius: 10px; border: 1.5px solid var(--border);
       background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px;
     }
@@ -113,19 +115,21 @@
 
   <div class="toast" id="toast">Готово</div>
 
-  <!-- ВКЛАДКА 1: ЗАПИСИ -->
   <div id="tab-bookings">
     <div class="top-bar">
-      <div class="title">Записи на сегодня</div>
-      <button class="btn-sm" onclick="openModal('modal-add')">+ Запись</button>
+      <div class="title">Все записи</div>
+      <div style="display:flex; gap:6px;">
+        <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
+        <button class="btn-sm" onclick="openModal('modal-add')">+ Запись</button>
+      </div>
     </div>
     <div id="bookings-list"></div>
   </div>
 
-  <!-- ВКЛАДКА 2: ОКОШКИ (31 день) -->
   <div id="tab-slots" class="hidden">
     <div class="top-bar">
       <div class="title">Окошки (31 день)</div>
+      <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
     </div>
     <div class="dates" id="admin-dates"></div>
     <div class="card">
@@ -138,7 +142,6 @@
     <button class="btn-full" onclick="copyWindows()">📋 Скопировать свободные окна (7 дней)</button>
   </div>
 
-  <!-- ВКЛАДКА 3: ФИНАНСЫ -->
   <div id="tab-finance" class="hidden">
     <div class="top-bar">
       <div class="title">Финансы</div>
@@ -147,22 +150,22 @@
     <div class="fin-grid">
       <div class="fin-box">
         <div class="meta">Заработано</div>
-        <div class="fin-val green" id="fin-earned">42 800 ₽</div>
+        <div class="fin-val green" id="fin-earned">0 ₽</div>
       </div>
       <div class="fin-box">
         <div class="meta">Прогноз (записи)</div>
-        <div class="fin-val" id="fin-forecast">18 400 ₽</div>
+        <div class="fin-val" id="fin-forecast">0 ₽</div>
       </div>
     </div>
     <div class="fin-box" style="margin-bottom:14px;">
       <div class="row">
         <div>
           <div class="meta">Расходы на материалы</div>
-          <div class="fin-val red" id="fin-expenses">7 500 ₽</div>
+          <div class="fin-val red" id="fin-expenses">0 ₽</div>
         </div>
         <div style="text-align:right;">
           <div class="meta">Чистыми</div>
-          <div class="fin-val green" id="fin-net">35 300 ₽</div>
+          <div class="fin-val green" id="fin-net">0 ₽</div>
         </div>
       </div>
     </div>
@@ -170,19 +173,18 @@
     <div id="expenses-list"></div>
   </div>
 
-  <!-- МОДАЛКА: РУЧНАЯ ЗАПИСЬ -->
   <div id="modal-add" class="modal hidden" onclick="if(event.target===this) closeModal('modal-add')">
     <div class="modal-body">
       <div class="title" style="margin-bottom:14px;">Новая запись вручную</div>
+      <select id="m-date"></select>
+      <input type="text" id="m-time" placeholder="Время (например, 16:00)" value="16:00">
       <input type="text" id="m-name" placeholder="Имя клиента (например, Ольга)">
       <input type="text" id="m-service" placeholder="Услуга (например, Наращивание 2D)">
-      <input type="text" id="m-time" placeholder="Время (например, 19:00)">
       <input type="number" id="m-price" placeholder="Цена, ₽ (например, 2200)">
       <button class="btn-full" onclick="addManualBooking()">Сохранить запись</button>
     </div>
   </div>
 
-  <!-- МОДАЛКА: РАСХОД (добавление и редактирование) -->
   <div id="modal-expense" class="modal hidden" onclick="if(event.target===this) closeModal('modal-expense')">
     <div class="modal-body">
       <div class="title" id="exp-modal-title" style="margin-bottom:14px;">Добавить расход</div>
@@ -193,7 +195,6 @@
     </div>
   </div>
 
-  <!-- НИЖНЕЕ МЕНЮ -->
   <div class="tabs">
     <div class="tab active" onclick="switchTab('bookings', this)"><span class="tab-icon">📅</span>Записи</div>
     <div class="tab" onclick="switchTab('slots', this)"><span class="tab-icon">⏰</span>Окошки</div>
@@ -206,41 +207,8 @@
       window.Telegram.WebApp.expand();
     }
 
-    let bookings = [
-      { id: 1, time: '10:00', name: 'Елена Смирнова', service: 'Наращивание 2D', price: 2200, status: 'confirmed', note: 'Изгиб D, 9-12 мм. Всегда вовремя.' },
-      { id: 2, time: '13:30', name: 'Мария (новая)', service: 'Ламинирование ресниц', price: 1600, status: 'pending', note: 'Предоплата 500 ₽ внесена' },
-      { id: 3, time: '17:00', name: 'Ксения', service: 'Наращивание 3D', price: 2500, status: 'confirmed', note: '⚠️ Аллергия на обычный клей, брать гипоаллергенный!' }
-    ];
-
-    // Генерация 31 дня для управления окнами
-    function generateAdminDays(count = 31) {
-      const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-      const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-      const times = ['09:00', '10:30', '12:00', '14:00', '16:00', '18:00', '19:30'];
-      const arr = [];
-      const now = new Date();
-      for (let i = 0; i < count; i++) {
-        const d = new Date(now);
-        d.setDate(now.getDate() + i);
-        arr.push({
-          num: d.getDate(),
-          mon: months[d.getMonth()],
-          day: days[d.getDay()],
-          label: `${d.getDate()} ${months[d.getMonth()]} (${days[d.getDay()]})`,
-          slots: times.map((t, idx) => ({ t, open: (i + idx) % 4 !== 0 }))
-        });
-      }
-      return arr;
-    }
-
-    let daysSlots = generateAdminDays(31);
+    let DATA = null;
     let selectedDayIdx = 0;
-
-    let earned = 42800, forecast = 18400;
-    let expenses = [
-      { id: 1, title: 'Ресницы + клей Barbara', sum: 4800, date: '20 ноя' },
-      { id: 2, title: 'Патчи и микробраши', sum: 2700, date: '12 ноя' }
-    ];
     let editingExpenseId = null;
 
     function showToast(msg) {
@@ -249,49 +217,63 @@
       setTimeout(() => t.classList.remove('show'), 2000);
     }
 
+    async function refresh() {
+      DATA = await API.getAdminData();
+      renderBookings();
+      renderSlots();
+      renderFinance();
+      document.getElementById('m-date').innerHTML = DATA.schedule.map(d =>
+        `<option value="${d.iso}">${d.label}</option>`
+      ).join('');
+    }
+
     function renderBookings() {
-      document.getElementById('bookings-list').innerHTML = bookings.map(b => `
+      document.getElementById('bookings-list').innerHTML = DATA.bookings.map(b => `
         <div class="card ${b.status}">
           <div class="row">
-            <div class="time-badge">${b.time}</div>
-            <span class="status ${b.status}">${b.status === 'confirmed' ? 'Подтвердила' : 'Ждёт ответа'}</span>
+            <div class="time-badge">${b.dateLabel} • ${b.time}</div>
+            <span class="status ${b.status}">${b.status === 'confirmed' ? 'Подтвердила' : 'Новая'}</span>
           </div>
-          <div class="client-name">${b.name}</div>
-          <div class="meta">${b.service} • ${b.price} ₽</div>
+          <div class="client-name">${b.name} ${b.phone ? `<span class="meta">(${b.phone})</span>` : ''}</div>
+          <div class="meta">${b.service} • ${Number(b.price).toLocaleString('ru')} ₽</div>
           ${b.note ? `<div class="note">${b.note}</div>` : ''}
           <div class="actions">
             ${b.status === 'pending' ? `<button class="act-btn" onclick="confirmBooking(${b.id})">✅ Подтвердить</button>` : ''}
-            <button class="act-btn" onclick="showToast('Открыт чат с клиентом')">💬 Написать</button>
             <button class="act-btn danger" onclick="cancelBooking(${b.id})">✖ Отменить</button>
           </div>
         </div>
-      `).join('') || '<p class="meta" style="text-align:center; padding:30px;">На сегодня записей нет</p>';
+      `).join('') || '<p class="meta" style="text-align:center; padding:30px;">Активных записей пока нет</p>';
     }
 
-    function confirmBooking(id) {
-      bookings.find(b => b.id === id).status = 'confirmed';
-      renderBookings(); showToast('Запись подтверждена');
+    async function confirmBooking(id) {
+      await API.updateBooking(id, 'confirmed');
+      await refresh();
+      showToast('Запись подтверждена');
     }
 
-    function cancelBooking(id) {
-      bookings = bookings.filter(b => b.id !== id);
-      renderBookings(); showToast('Запись отменена, слот свободен');
+    async function cancelBooking(id) {
+      await API.updateBooking(id, 'cancelled');
+      await refresh();
+      showToast('Отменено — окошко снова открыто!');
     }
 
-    function addManualBooking() {
+    async function addManualBooking() {
       const name = document.getElementById('m-name').value.trim();
-      const service = document.getElementById('m-service').value.trim() || 'Услуга';
-      const time = document.getElementById('m-time').value.trim() || '19:00';
-      const price = Number(document.getElementById('m-price').value) || 2000;
       if (!name) return showToast('Введите имя клиента');
-      bookings.push({ id: Date.now(), time, name, service, price, status: 'confirmed', note: 'Записана вручную' });
+      await API.addManualBooking({
+        dateIso: document.getElementById('m-date').value,
+        time: document.getElementById('m-time').value.trim() || '16:00',
+        name,
+        service: document.getElementById('m-service').value.trim(),
+        price: document.getElementById('m-price').value
+      });
       closeModal('modal-add');
-      renderBookings();
+      await refresh();
       showToast('Запись добавлена');
     }
 
     function renderSlots() {
-      document.getElementById('admin-dates').innerHTML = daysSlots.map((d, i) => `
+      document.getElementById('admin-dates').innerHTML = DATA.schedule.map((d, i) => `
         <div class="date-pill ${selectedDayIdx === i ? 'selected' : ''}" onclick="pickAdminDay(${i})">
           <div class="date-day">${d.day}</div>
           <div class="date-num">${d.num}</div>
@@ -299,23 +281,23 @@
         </div>
       `).join('');
 
-      const cur = daysSlots[selectedDayIdx];
+      const cur = DATA.schedule[selectedDayIdx];
       document.getElementById('selected-day-title').textContent = cur.label;
-      document.getElementById('slots-manager').innerHTML = cur.slots.map((s, si) => `
-        <div class="slot ${s.open ? '' : 'closed'}" onclick="toggleSlot(${si})">${s.t}</div>
+      document.getElementById('slots-manager').innerHTML = cur.slots.map(s => `
+        <div class="slot ${s.open ? '' : 'closed'}" onclick="toggleSlot('${cur.iso}', '${s.t}')">${s.t}</div>
       `).join('');
     }
 
     function pickAdminDay(i) { selectedDayIdx = i; renderSlots(); }
 
-    function toggleSlot(si) {
-      daysSlots[selectedDayIdx].slots[si].open = !daysSlots[selectedDayIdx].slots[si].open;
-      renderSlots();
+    async function toggleSlot(dateIso, time) {
+      await API.toggleSlot(dateIso, time);
+      await refresh();
     }
 
     function copyWindows() {
       let text = '✨ Девочки, свободные окошки на ближайшую неделю:\n\n';
-      daysSlots.slice(0, 7).forEach(d => {
+      DATA.schedule.slice(0, 7).forEach(d => {
         const open = d.slots.filter(s => s.open).map(s => s.t);
         if (open.length) text += `📅 ${d.label}: ${open.join(', ')}\n`;
       });
@@ -324,12 +306,12 @@
     }
 
     function renderFinance() {
-      const expSum = expenses.reduce((a, b) => a + b.sum, 0);
-      document.getElementById('fin-earned').textContent = earned.toLocaleString('ru') + ' ₽';
-      document.getElementById('fin-forecast').textContent = forecast.toLocaleString('ru') + ' ₽';
+      const expSum = DATA.expenses.reduce((a, b) => a + b.sum, 0);
+      document.getElementById('fin-earned').textContent = DATA.earned.toLocaleString('ru') + ' ₽';
+      document.getElementById('fin-forecast').textContent = DATA.forecast.toLocaleString('ru') + ' ₽';
       document.getElementById('fin-expenses').textContent = expSum.toLocaleString('ru') + ' ₽';
-      document.getElementById('fin-net').textContent = (earned - expSum).toLocaleString('ru') + ' ₽';
-      document.getElementById('expenses-list').innerHTML = expenses.map(e => `
+      document.getElementById('fin-net').textContent = (DATA.earned - expSum).toLocaleString('ru') + ' ₽';
+      document.getElementById('expenses-list').innerHTML = DATA.expenses.map(e => `
         <div class="card row clickable" onclick="openExpenseModal(${e.id})">
           <div>
             <div style="font-weight:600;">${e.title} <span style="opacity:0.5; font-size:12px;">✏️</span></div>
@@ -349,7 +331,7 @@
         document.getElementById('e-sum').value = '';
         delBtn.classList.add('hidden');
       } else {
-        const item = expenses.find(e => e.id === id);
+        const item = DATA.expenses.find(e => e.id === id);
         document.getElementById('exp-modal-title').textContent = 'Редактировать расход';
         document.getElementById('e-title').value = item.title;
         document.getElementById('e-sum').value = item.sum;
@@ -358,27 +340,20 @@
       openModal('modal-expense');
     }
 
-    function saveExpense() {
+    async function saveExpense() {
       const title = document.getElementById('e-title').value.trim();
       const sum = Number(document.getElementById('e-sum').value);
       if (!title || !sum) return showToast('Заполните название и сумму');
-      if (editingExpenseId === null) {
-        expenses.unshift({ id: Date.now(), title, sum, date: 'Сегодня' });
-        showToast('Расход добавлен');
-      } else {
-        const item = expenses.find(e => e.id === editingExpenseId);
-        item.title = title;
-        item.sum = sum;
-        showToast('Расход обновлён');
-      }
+      await API.saveExpense({ id: editingExpenseId, title, sum });
       closeModal('modal-expense');
-      renderFinance();
+      await refresh();
+      showToast('Сохранено');
     }
 
-    function deleteExpense() {
-      expenses = expenses.filter(e => e.id !== editingExpenseId);
+    async function deleteExpense() {
+      await API.deleteExpense(editingExpenseId);
       closeModal('modal-expense');
-      renderFinance();
+      await refresh();
       showToast('Расход удалён');
     }
 
@@ -392,9 +367,7 @@
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-    renderBookings();
-    renderSlots();
-    renderFinance();
+    refresh();
   </script>
 </body>
 </html>
