@@ -26,6 +26,7 @@
     }
     .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; }
     .title { font-size: 19px; font-weight: 700; }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--hint); margin: 16px 0 8px; text-transform: uppercase; }
     .btn-sm {
       padding: 8px 12px; border-radius: 10px; border: none; background: var(--accent);
       color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none;
@@ -38,11 +39,13 @@
     .card.clickable { cursor: pointer; }
     .card.confirmed { border-left-color: var(--green); }
     .card.pending { border-left-color: var(--orange); }
+    .card.blocked { border-left-color: var(--red); opacity: 0.75; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .time-badge { font-size: 15px; font-weight: 700; }
-    .status { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+    .status { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
     .status.confirmed { background: rgba(52,199,89,0.15); color: var(--green); }
     .status.pending { background: rgba(255,149,0,0.15); color: var(--orange); }
+    .status.blocked { background: rgba(255,59,48,0.15); color: var(--red); }
     .client-name { font-size: 16px; font-weight: 600; margin-top: 6px; }
     .meta { font-size: 13px; color: var(--hint); margin-top: 2px; }
     .note {
@@ -83,26 +86,28 @@
     .fin-val.red { color: var(--red); }
     .tabs {
       position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card);
-      border-top: 1px solid var(--border); padding: 8px 0 12px;
+      border-top: 1px solid var(--border); padding: 6px 0 10px;
     }
     .tab {
-      flex: 1; text-align: center; font-size: 12px; font-weight: 600; color: var(--hint);
-      cursor: pointer; padding: 4px;
+      flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--hint);
+      cursor: pointer; padding: 4px 2px;
     }
     .tab.active { color: var(--accent); }
-    .tab-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+    .tab-icon { font-size: 19px; display: block; margin-bottom: 2px; }
     .hidden { display: none !important; }
     .modal {
       position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: flex;
       align-items: flex-end; justify-content: center; z-index: 100;
     }
     .modal-body {
-      width: 100%; background: var(--card); border-radius: 20px 20px 0 0; padding: 20px;
+      width: 100%; background: var(--card); border-radius: 20px 20px 0 0; padding: 20px; max-height: 90vh; overflow-y: auto;
     }
-    input, select {
+    input, select, textarea {
       width: 100%; padding: 12px; border-radius: 10px; border: 1.5px solid var(--border);
       background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px;
     }
+    .checkbox-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; font-size: 15px; }
+    .checkbox-row input { width: 20px; height: 20px; margin: 0; }
     .toast {
       position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
       background: #1c1c1e; color: #fff; padding: 10px 18px; border-radius: 20px;
@@ -115,9 +120,10 @@
 
   <div class="toast" id="toast">Готово</div>
 
+  <!-- 1. ЗАПИСИ -->
   <div id="tab-bookings">
     <div class="top-bar">
-      <div class="title">Все записи</div>
+      <div class="title">Записи</div>
       <div style="display:flex; gap:6px;">
         <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
         <button class="btn-sm" onclick="openModal('modal-add')">+ Запись</button>
@@ -126,10 +132,10 @@
     <div id="bookings-list"></div>
   </div>
 
+  <!-- 2. ОКОШКИ -->
   <div id="tab-slots" class="hidden">
     <div class="top-bar">
       <div class="title">Окошки (31 день)</div>
-      <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
     </div>
     <div class="dates" id="admin-dates"></div>
     <div class="card">
@@ -142,6 +148,15 @@
     <button class="btn-full" onclick="copyWindows()">📋 Скопировать свободные окна (7 дней)</button>
   </div>
 
+  <!-- 3. КЛИЕНТЫ -->
+  <div id="tab-clients" class="hidden">
+    <div class="top-bar">
+      <div class="title">База клиентов</div>
+    </div>
+    <div id="clients-list"></div>
+  </div>
+
+  <!-- 4. ФИНАНСЫ -->
   <div id="tab-finance" class="hidden">
     <div class="top-bar">
       <div class="title">Финансы</div>
@@ -169,25 +184,53 @@
         </div>
       </div>
     </div>
-    <div class="meta" style="margin-bottom:8px;">Последние расходы (нажмите для редактирования):</div>
+    <div class="meta" style="margin-bottom:8px;">Последние расходы (нажмите для правки):</div>
     <div id="expenses-list"></div>
   </div>
 
+  <!-- 5. ПРОФИЛЬ И УСЛУГИ -->
+  <div id="tab-profile" class="hidden">
+    <div class="top-bar">
+      <div class="title">Профиль и услуги</div>
+      <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
+    </div>
+
+    <div class="section-title">Данные мастера</div>
+    <div class="card">
+      <label class="meta">Имя и специализация</label>
+      <input type="text" id="p-name">
+      <label class="meta">Район (видят все)</label>
+      <input type="text" id="p-public">
+      <label class="meta">Точный адрес (придёт клиенту после записи)</label>
+      <input type="text" id="p-exact">
+      <label class="meta">Ссылка СБП / предоплата (необязательно)</label>
+      <input type="text" id="p-sbp" placeholder="https://...">
+      <button class="btn-full" onclick="saveProfile()">Сохранить профиль</button>
+    </div>
+
+    <div class="row" style="margin: 18px 0 10px;">
+      <div class="section-title" style="margin:0;">Прайс-лист</div>
+      <button class="btn-sm" onclick="openServiceModal(null)">+ Услуга</button>
+    </div>
+    <div id="admin-services-list"></div>
+  </div>
+
+  <!-- МОДАЛКИ -->
   <div id="modal-add" class="modal hidden" onclick="if(event.target===this) closeModal('modal-add')">
     <div class="modal-body">
       <div class="title" style="margin-bottom:14px;">Новая запись вручную</div>
       <select id="m-date"></select>
       <input type="text" id="m-time" placeholder="Время (например, 16:00)" value="16:00">
-      <input type="text" id="m-name" placeholder="Имя клиента (например, Ольга)">
-      <input type="text" id="m-service" placeholder="Услуга (например, Наращивание 2D)">
-      <input type="number" id="m-price" placeholder="Цена, ₽ (например, 2200)">
+      <input type="text" id="m-name" placeholder="Имя клиента">
+      <input type="text" id="m-service" placeholder="Услуга">
+      <input type="number" id="m-price" placeholder="Цена, ₽">
       <button class="btn-full" onclick="addManualBooking()">Сохранить запись</button>
     </div>
   </div>
 
   <div id="modal-expense" class="modal hidden" onclick="if(event.target===this) closeModal('modal-expense')">
     <div class="modal-body">
-      <div class="title" id="exp-modal-title" style="margin-bottom:14px;">Добавить расход</div>
+      <div class="title" id="exp-modal-title" style="margin-bottom:14px;">Расход</div>
       <input type="text" id="e-title" placeholder="На что (клей, ресницы, пинцет)">
       <input type="number" id="e-sum" placeholder="Сумма, ₽">
       <button class="btn-full" onclick="saveExpense()">Сохранить</button>
@@ -195,10 +238,38 @@
     </div>
   </div>
 
+  <div id="modal-client" class="modal hidden" onclick="if(event.target===this) closeModal('modal-client')">
+    <div class="modal-body">
+      <div class="title" style="margin-bottom:14px;">Карточка клиента</div>
+      <input type="text" id="c-name" placeholder="Имя">
+      <input type="tel" id="c-phone" placeholder="Телефон">
+      <textarea id="c-note" rows="3" placeholder="Заметки (аллергии, изгиб, предпочтения)"></textarea>
+      <label class="checkbox-row">
+        <input type="checkbox" id="c-black">
+        <span style="color:var(--red); font-weight:600;">В чёрном списке (запретить запись)</span>
+      </label>
+      <button class="btn-full" onclick="saveClient()">Сохранить клиента</button>
+    </div>
+  </div>
+
+  <div id="modal-service" class="modal hidden" onclick="if(event.target===this) closeModal('modal-service')">
+    <div class="modal-body">
+      <div class="title" id="srv-modal-title" style="margin-bottom:14px;">Услуга</div>
+      <input type="text" id="s-name" placeholder="Название (например, Маникюр с покрытием)">
+      <input type="text" id="s-dur" placeholder="Длительность (например, 2 ч)">
+      <input type="number" id="s-price" placeholder="Цена, ₽">
+      <button class="btn-full" onclick="saveService()">Сохранить услугу</button>
+      <button class="btn-full btn-danger hidden" id="s-delete-btn" onclick="deleteService()">Удалить услугу</button>
+    </div>
+  </div>
+
+  <!-- НИЖНЕЕ МЕНЮ (5 вкладок) -->
   <div class="tabs">
     <div class="tab active" onclick="switchTab('bookings', this)"><span class="tab-icon">📅</span>Записи</div>
     <div class="tab" onclick="switchTab('slots', this)"><span class="tab-icon">⏰</span>Окошки</div>
+    <div class="tab" onclick="switchTab('clients', this)"><span class="tab-icon">👥</span>Клиенты</div>
     <div class="tab" onclick="switchTab('finance', this)"><span class="tab-icon">💰</span>Финансы</div>
+    <div class="tab" onclick="switchTab('profile', this)"><span class="tab-icon">⚙️</span>Профиль</div>
   </div>
 
   <script>
@@ -210,6 +281,8 @@
     let DATA = null;
     let selectedDayIdx = 0;
     let editingExpenseId = null;
+    let editingClientId = null;
+    let editingServiceId = null;
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -221,7 +294,9 @@
       DATA = await API.getAdminData();
       renderBookings();
       renderSlots();
+      renderClients();
       renderFinance();
+      renderProfile();
       document.getElementById('m-date').innerHTML = DATA.schedule.map(d =>
         `<option value="${d.iso}">${d.label}</option>`
       ).join('');
@@ -245,17 +320,8 @@
       `).join('') || '<p class="meta" style="text-align:center; padding:30px;">Активных записей пока нет</p>';
     }
 
-    async function confirmBooking(id) {
-      await API.updateBooking(id, 'confirmed');
-      await refresh();
-      showToast('Запись подтверждена');
-    }
-
-    async function cancelBooking(id) {
-      await API.updateBooking(id, 'cancelled');
-      await refresh();
-      showToast('Отменено — окошко снова открыто!');
-    }
+    async function confirmBooking(id) { await API.updateBooking(id, 'confirmed'); await refresh(); showToast('Подтверждено'); }
+    async function cancelBooking(id) { await API.updateBooking(id, 'cancelled'); await refresh(); showToast('Отменено, слот открыт'); }
 
     async function addManualBooking() {
       const name = document.getElementById('m-name').value.trim();
@@ -267,9 +333,7 @@
         service: document.getElementById('m-service').value.trim(),
         price: document.getElementById('m-price').value
       });
-      closeModal('modal-add');
-      await refresh();
-      showToast('Запись добавлена');
+      closeModal('modal-add'); await refresh(); showToast('Запись добавлена');
     }
 
     function renderSlots() {
@@ -280,20 +344,14 @@
           <div class="date-mon">${d.mon}</div>
         </div>
       `).join('');
-
       const cur = DATA.schedule[selectedDayIdx];
       document.getElementById('selected-day-title').textContent = cur.label;
       document.getElementById('slots-manager').innerHTML = cur.slots.map(s => `
         <div class="slot ${s.open ? '' : 'closed'}" onclick="toggleSlot('${cur.iso}', '${s.t}')">${s.t}</div>
       `).join('');
     }
-
     function pickAdminDay(i) { selectedDayIdx = i; renderSlots(); }
-
-    async function toggleSlot(dateIso, time) {
-      await API.toggleSlot(dateIso, time);
-      await refresh();
-    }
+    async function toggleSlot(dateIso, time) { await API.toggleSlot(dateIso, time); await refresh(); }
 
     function copyWindows() {
       let text = '✨ Девочки, свободные окошки на ближайшую неделю:\n\n';
@@ -305,6 +363,42 @@
       navigator.clipboard.writeText(text).then(() => showToast('Окошки скопированы!'));
     }
 
+    function renderClients() {
+      document.getElementById('clients-list').innerHTML = DATA.clients.map(c => `
+        <div class="card clickable ${c.blacklisted ? 'blocked' : ''}" onclick="openClientModal(${c.id})">
+          <div class="row">
+            <div style="font-weight:700; font-size:16px;">${c.name}</div>
+            ${c.blacklisted
+              ? '<span class="status blocked">Чёрный список</span>'
+              : `<span class="meta">Визитов: ${c.visits || 1}</span>`}
+          </div>
+          <div class="meta">${c.phone || 'Без телефона'}</div>
+          ${c.note ? `<div class="note">${c.note}</div>` : ''}
+        </div>
+      `).join('') || '<p class="meta" style="text-align:center; padding:30px;">Клиентов пока нет</p>';
+    }
+
+    function openClientModal(id) {
+      editingClientId = id;
+      const c = DATA.clients.find(x => x.id === id);
+      document.getElementById('c-name').value = c.name;
+      document.getElementById('c-phone').value = c.phone;
+      document.getElementById('c-note').value = c.note || '';
+      document.getElementById('c-black').checked = Boolean(c.blacklisted);
+      openModal('modal-client');
+    }
+
+    async function saveClient() {
+      await API.saveClient({
+        id: editingClientId,
+        name: document.getElementById('c-name').value.trim(),
+        phone: document.getElementById('c-phone').value.trim(),
+        note: document.getElementById('c-note').value.trim(),
+        blacklisted: document.getElementById('c-black').checked
+      });
+      closeModal('modal-client'); await refresh(); showToast('Клиент обновлён');
+    }
+
     function renderFinance() {
       const expSum = DATA.expenses.reduce((a, b) => a + b.sum, 0);
       document.getElementById('fin-earned').textContent = DATA.earned.toLocaleString('ru') + ' ₽';
@@ -313,13 +407,10 @@
       document.getElementById('fin-net').textContent = (DATA.earned - expSum).toLocaleString('ru') + ' ₽';
       document.getElementById('expenses-list').innerHTML = DATA.expenses.map(e => `
         <div class="card row clickable" onclick="openExpenseModal(${e.id})">
-          <div>
-            <div style="font-weight:600;">${e.title} <span style="opacity:0.5; font-size:12px;">✏️</span></div>
-            <div class="meta">${e.date}</div>
-          </div>
+          <div><div style="font-weight:600;">${e.title} <span style="opacity:0.5; font-size:12px;">✏️</span></div><div class="meta">${e.date}</div></div>
           <div style="font-weight:700; color:var(--red);">-${e.sum.toLocaleString('ru')} ₽</div>
         </div>
-      `).join('') || '<p class="meta" style="text-align:center; padding:20px;">Расходов пока нет</p>';
+      `).join('');
     }
 
     function openExpenseModal(id) {
@@ -327,38 +418,84 @@
       const delBtn = document.getElementById('e-delete-btn');
       if (id === null) {
         document.getElementById('exp-modal-title').textContent = 'Добавить расход';
-        document.getElementById('e-title').value = '';
-        document.getElementById('e-sum').value = '';
+        document.getElementById('e-title').value = ''; document.getElementById('e-sum').value = '';
         delBtn.classList.add('hidden');
       } else {
         const item = DATA.expenses.find(e => e.id === id);
         document.getElementById('exp-modal-title').textContent = 'Редактировать расход';
-        document.getElementById('e-title').value = item.title;
-        document.getElementById('e-sum').value = item.sum;
+        document.getElementById('e-title').value = item.title; document.getElementById('e-sum').value = item.sum;
         delBtn.classList.remove('hidden');
       }
       openModal('modal-expense');
     }
-
     async function saveExpense() {
       const title = document.getElementById('e-title').value.trim();
       const sum = Number(document.getElementById('e-sum').value);
-      if (!title || !sum) return showToast('Заполните название и сумму');
+      if (!title || !sum) return showToast('Заполните поля');
       await API.saveExpense({ id: editingExpenseId, title, sum });
-      closeModal('modal-expense');
-      await refresh();
-      showToast('Сохранено');
+      closeModal('modal-expense'); await refresh(); showToast('Сохранено');
+    }
+    async function deleteExpense() { await API.deleteExpense(editingExpenseId); closeModal('modal-expense'); await refresh(); showToast('Удалено'); }
+
+    function renderProfile() {
+      document.getElementById('p-name').value = DATA.profile.name;
+      document.getElementById('p-public').value = DATA.profile.publicLocation;
+      document.getElementById('p-exact').value = DATA.profile.exactAddress;
+      document.getElementById('p-sbp').value = DATA.profile.sbpLink || '';
+
+      document.getElementById('admin-services-list').innerHTML = DATA.services.map(s => `
+        <div class="card row clickable" onclick="openServiceModal(${s.id})">
+          <div>
+            <div style="font-weight:600;">${s.name} <span style="opacity:0.5; font-size:12px;">✏️</span></div>
+            <div class="meta">${s.duration}</div>
+          </div>
+          <div style="font-weight:700;">${Number(s.price).toLocaleString('ru')} ₽</div>
+        </div>
+      `).join('');
     }
 
-    async function deleteExpense() {
-      await API.deleteExpense(editingExpenseId);
-      closeModal('modal-expense');
-      await refresh();
-      showToast('Расход удалён');
+    async function saveProfile() {
+      await API.saveProfile({
+        name: document.getElementById('p-name').value.trim(),
+        publicLocation: document.getElementById('p-public').value.trim(),
+        exactAddress: document.getElementById('p-exact').value.trim(),
+        sbpLink: document.getElementById('p-sbp').value.trim()
+      });
+      await refresh(); showToast('Профиль сохранён');
+    }
+
+    function openServiceModal(id) {
+      editingServiceId = id;
+      const delBtn = document.getElementById('s-delete-btn');
+      if (id === null) {
+        document.getElementById('srv-modal-title').textContent = 'Новая услуга';
+        document.getElementById('s-name').value = ''; document.getElementById('s-dur').value = '2 ч'; document.getElementById('s-price').value = '';
+        delBtn.classList.add('hidden');
+      } else {
+        const s = DATA.services.find(x => x.id === id);
+        document.getElementById('srv-modal-title').textContent = 'Редактировать услугу';
+        document.getElementById('s-name').value = s.name; document.getElementById('s-dur').value = s.duration; document.getElementById('s-price').value = s.price;
+        delBtn.classList.remove('hidden');
+      }
+      openModal('modal-service');
+    }
+
+    async function saveService() {
+      const name = document.getElementById('s-name').value.trim();
+      const duration = document.getElementById('s-dur').value.trim() || '1 ч';
+      const price = Number(document.getElementById('s-price').value);
+      if (!name || !price) return showToast('Укажите название и цену');
+      await API.saveService({ id: editingServiceId, name, duration, price });
+      closeModal('modal-service'); await refresh(); showToast('Услуга сохранена');
+    }
+
+    async function deleteService() {
+      await API.deleteService(editingServiceId);
+      closeModal('modal-service'); await refresh(); showToast('Услуга удалена');
     }
 
     function switchTab(name, el) {
-      ['bookings', 'slots', 'finance'].forEach(t => document.getElementById('tab-' + t).classList.add('hidden'));
+      ['bookings', 'slots', 'clients', 'finance', 'profile'].forEach(t => document.getElementById('tab-' + t).classList.add('hidden'));
       document.getElementById('tab-' + name).classList.remove('hidden');
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       el.classList.add('active');
