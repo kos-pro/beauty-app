@@ -6,6 +6,7 @@
   <title>Админ-панель мастера</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="api.js"></script>
+  <script src="platform.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #f4f4f7);
@@ -273,10 +274,8 @@
   </div>
 
   <script>
-    if (window.Telegram?.WebApp?.initData) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
-    }
+    Platform.init();
+
 
     let DATA = null;
     let selectedDayIdx = 0;
