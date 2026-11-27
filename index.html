@@ -41,7 +41,6 @@
       border: 1.5px solid transparent; transition: 0.15s; cursor: pointer;
     }
     .card.selected { border-color: var(--accent); }
-    .repeat-card { background: linear-gradient(135deg, rgba(233,30,99,0.12), rgba(233,30,99,0.03)); border: 1.5px dashed var(--accent); }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .service-name { font-size: 16px; font-weight: 600; }
     .service-meta { font-size: 13px; color: var(--hint); margin-top: 4px; }
@@ -80,38 +79,34 @@
     }
     input.error { border-color: var(--red); }
     .error-msg { color: var(--red); font-size: 13px; margin: -4px 0 10px 4px; display: none; }
+    .alert-box {
+      background: rgba(255,59,48,0.12); color: var(--red); padding: 12px; border-radius: 12px;
+      font-size: 14px; font-weight: 600; margin-bottom: 12px; display: none;
+    }
     .hidden { display: none !important; }
-    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--accent); color: var(--accent-text); margin-bottom: 6px; }
     .back-link { font-size: 14px; color: var(--accent); font-weight: 600; margin-bottom: 14px; display: inline-block; cursor: pointer; }
     .success { text-align: center; padding: 30px 10px; }
     .success-icon { font-size: 54px; margin-bottom: 12px; }
+    .address-box {
+      background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 20px;
+      font-size: 14px; border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
 
   <div class="header">
     <div class="header-left">
-      <div class="avatar">А</div>
+      <div class="avatar" id="master-avatar">А</div>
       <div>
-        <div class="master-name">Анна • Ресницы</div>
-        <div class="master-sub">р-н Соцгород</div>
+        <div class="master-name" id="master-name">Загрузка...</div>
+        <div class="master-sub" id="master-sub"></div>
       </div>
     </div>
     <a href="admin.html" class="admin-link">⚙️ Админ</a>
   </div>
 
   <div id="step-select">
-    <div class="card repeat-card" onclick="quickRepeat()">
-      <span class="badge">БЫСТРЫЙ ПОВТОР</span>
-      <div class="row">
-        <div>
-          <div class="service-name">Наращивание 2D</div>
-          <div class="service-meta">2 ч • как в прошлый раз</div>
-        </div>
-        <div class="price">2 200 ₽</div>
-      </div>
-    </div>
-
     <div class="section-title">1. Выберите услугу</div>
     <div id="services-list"></div>
 
@@ -131,6 +126,8 @@
       <div class="price" id="sum-price" style="margin-top:8px;"></div>
     </div>
 
+    <div class="alert-box" id="api-error"></div>
+
     <div class="section-title">Ваши контакты</div>
     <input type="text" id="client-name" placeholder="Ваше имя *" oninput="clearErr('client-name','err-name')">
     <div class="error-msg" id="err-name">Укажите ваше имя</div>
@@ -145,7 +142,8 @@
   <div id="step-success" class="hidden success">
     <div class="success-icon">✅</div>
     <h2 id="success-title" style="margin-bottom:8px;">Вы записаны!</h2>
-    <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:24px;"></p>
+    <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:16px;"></p>
+    <div class="address-box hidden" id="success-address"></div>
     <button class="btn" onclick="resetAndBack()">На главную</button>
   </div>
 
@@ -161,27 +159,33 @@
       if (u?.first_name) document.getElementById('client-name').value = u.first_name;
     }
 
+    let PROFILE = null;
     let SERVICES = [];
     let SCHEDULE = [];
     let state = { service: null, dateIdx: 0, slot: null };
 
     async function init() {
       const data = await API.getMasterPublic();
+      PROFILE = data.profile;
       SERVICES = data.services;
       SCHEDULE = data.schedule;
-      state.service = SERVICES[0];
+      state.service = SERVICES[0] || null;
+
+      document.getElementById('master-avatar').textContent = (PROFILE.name || 'М')[0].toUpperCase();
+      document.getElementById('master-name').textContent = PROFILE.name;
+      document.getElementById('master-sub').textContent = PROFILE.publicLocation;
       render();
     }
 
     function render() {
       document.getElementById('services-list').innerHTML = SERVICES.map(s => `
-        <div class="card ${state.service.id === s.id ? 'selected' : ''}" onclick="pickService(${s.id})">
+        <div class="card ${state.service?.id === s.id ? 'selected' : ''}" onclick="pickService(${s.id})">
           <div class="row">
             <div>
               <div class="service-name">${s.name}</div>
               <div class="service-meta">${s.duration}</div>
             </div>
-            <div class="price">${s.price.toLocaleString('ru')} ₽</div>
+            <div class="price">${Number(s.price).toLocaleString('ru')} ₽</div>
           </div>
         </div>
       `).join('');
@@ -223,7 +227,6 @@
     }
 
     function pickService(id) { state.service = SERVICES.find(s => s.id === id); render(); }
-    function quickRepeat() { pickService(1); document.getElementById('dates-list').scrollIntoView({ behavior: 'smooth' }); }
     function pickDate(i) { state.dateIdx = i; state.slot = null; render(); }
     function pickSlot(t) { state.slot = t; render(); }
 
@@ -231,19 +234,21 @@
       ['select', 'confirm', 'success'].forEach(s => document.getElementById('step-' + s).classList.add('hidden'));
       document.getElementById('step-' + name).classList.remove('hidden');
       document.getElementById('bottom-bar').classList.toggle('hidden', name !== 'select');
+      document.getElementById('api-error').style.display = 'none';
     }
 
     function goToConfirm() {
       const d = SCHEDULE[state.dateIdx];
       document.getElementById('sum-service').textContent = state.service.name;
       document.getElementById('sum-datetime').textContent = `${d.label} в ${state.slot}`;
-      document.getElementById('sum-price').textContent = `${state.service.price.toLocaleString('ru')} ₽`;
+      document.getElementById('sum-price').textContent = `${Number(state.service.price).toLocaleString('ru')} ₽`;
       showStep('confirm');
     }
 
     function clearErr(inputId, errId) {
       document.getElementById(inputId).classList.remove('error');
       document.getElementById(errId).style.display = 'none';
+      document.getElementById('api-error').style.display = 'none';
     }
 
     async function submitBooking() {
@@ -253,39 +258,47 @@
       let valid = true;
 
       if (!nameEl.value.trim()) {
-        nameEl.classList.add('error');
-        document.getElementById('err-name').style.display = 'block';
-        valid = false;
+        nameEl.classList.add('error'); document.getElementById('err-name').style.display = 'block'; valid = false;
       }
       if (digits.length < 10) {
-        phoneEl.classList.add('error');
-        document.getElementById('err-phone').style.display = 'block';
-        valid = false;
+        phoneEl.classList.add('error'); document.getElementById('err-phone').style.display = 'block'; valid = false;
       }
       if (!valid) return;
 
       const d = SCHEDULE[state.dateIdx];
-      await API.createBooking({
-        serviceId: state.service.id,
-        dateIso: d.iso,
-        time: state.slot,
-        name: nameEl.value.trim(),
-        phone: phoneEl.value.trim(),
-        comment: document.getElementById('client-comment').value.trim()
-      });
+      try {
+        const res = await API.createBooking({
+          serviceId: state.service.id,
+          dateIso: d.iso,
+          time: state.slot,
+          name: nameEl.value.trim(),
+          phone: phoneEl.value.trim(),
+          comment: document.getElementById('client-comment').value.trim()
+        });
 
-      document.getElementById('success-title').textContent = 'Вы записаны!';
-      document.getElementById('success-desc').textContent =
-        `${state.service.name} — ${d.label} в ${state.slot}. Запись уже появилась в админ-панели мастера!`;
-      showStep('success');
+        document.getElementById('success-title').textContent = 'Вы записаны!';
+        document.getElementById('success-desc').textContent = `${state.service.name} — ${d.label} в ${state.slot}.`;
+        const addrEl = document.getElementById('success-address');
+        if (res.exactAddress) {
+          addrEl.innerHTML = `📍 <b>Точный адрес:</b><br>${res.exactAddress}`;
+          addrEl.classList.remove('hidden');
+        } else {
+          addrEl.classList.add('hidden');
+        }
+        showStep('success');
+      } catch (err) {
+        const errBox = document.getElementById('api-error');
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      }
     }
 
     async function joinWaitlist() {
       const d = SCHEDULE[state.dateIdx];
       await API.joinWaitlist({ dateIso: d.iso, name: 'Клиент', phone: '' });
       document.getElementById('success-title').textContent = 'Вы в листе ожидания';
-      document.getElementById('success-desc').textContent =
-        `Как только освободится окошко на ${d.label}, бот сразу пришлёт уведомление.`;
+      document.getElementById('success-desc').textContent = `Как только освободится окошко на ${d.label}, бот сразу пришлёт уведомление.`;
+      document.getElementById('success-address').classList.add('hidden');
       showStep('success');
     }
 
