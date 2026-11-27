@@ -302,14 +302,19 @@
       const d = SCHEDULE[state.dateIdx];
       setLoading(true, 'Сохраняем запись...');
       try {
-        const res = await API.createBooking({
-          serviceId: state.service.id,
-          dateIso: d.iso,
-          time: state.slot,
-          name: nameEl.value.trim(),
-          phone: phoneEl.value.trim(),
-          comment: document.getElementById('client-comment').value.trim()
-        });
+      const sources = { telegram: 'Telegram', vk: 'ВКонтакте', max: 'MAX', web: 'Сайт' };
+      const src = sources[Platform.getPlatform()] || 'Сайт';
+      const rawComment = document.getElementById('client-comment').value.trim();
+      const fullComment = rawComment ? `${src} • ${rawComment}` : `Из ${src}`;
+      const res = await API.createBooking({
+       serviceId: state.service.id,
+       dateIso: d.iso,
+       time: state.slot,
+       name: nameEl.value.trim(),
+       phone: phoneEl.value.trim(),
+       comment: fullComment
+     });
+
 
         Platform.haptic('success');
         document.getElementById('success-title').textContent = 'Вы записаны!';
