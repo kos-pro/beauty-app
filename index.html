@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Онлайн-запись</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="api.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #f4f4f7);
@@ -21,15 +22,20 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 90px;
     }
-    .header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+    .header-left { display: flex; align-items: center; gap: 12px; }
     .avatar {
-      width: 52px; height: 52px; border-radius: 50%; background: var(--accent);
+      width: 48px; height: 48px; border-radius: 50%; background: var(--accent);
       color: var(--accent-text); display: flex; align-items: center; justify-content: center;
-      font-size: 22px; font-weight: 700; flex-shrink: 0;
+      font-size: 20px; font-weight: 700; flex-shrink: 0;
     }
-    .master-name { font-size: 18px; font-weight: 700; }
-    .master-sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
-    .section-title { font-size: 14px; font-weight: 600; color: var(--hint); margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .master-name { font-size: 17px; font-weight: 700; }
+    .master-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
+    .admin-link {
+      font-size: 12px; font-weight: 600; color: var(--hint); text-decoration: none;
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); white-space: nowrap;
+    }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--hint); margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.4px; }
     .card {
       background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
       border: 1.5px solid transparent; transition: 0.15s; cursor: pointer;
@@ -47,7 +53,7 @@
       text-align: center; cursor: pointer; border: 1.5px solid transparent; flex-shrink: 0;
     }
     .date-pill.selected { background: var(--accent); color: var(--accent-text); }
-    .date-pill.full { opacity: 0.55; }
+    .date-pill.full { opacity: 0.5; }
     .date-day { font-size: 11px; opacity: 0.8; }
     .date-num { font-size: 17px; font-weight: 700; margin-top: 2px; }
     .date-mon { font-size: 10px; opacity: 0.75; margin-top: 1px; }
@@ -84,14 +90,16 @@
 <body>
 
   <div class="header">
-    <div class="avatar">А</div>
-    <div>
-      <div class="master-name">Анна • Ресницы и брови</div>
-      <div class="master-sub">р-н Соцгород (точный адрес придёт после записи)</div>
+    <div class="header-left">
+      <div class="avatar">А</div>
+      <div>
+        <div class="master-name">Анна • Ресницы</div>
+        <div class="master-sub">р-н Соцгород</div>
+      </div>
     </div>
+    <a href="admin.html" class="admin-link">⚙️ Админ</a>
   </div>
 
-  <!-- ШАГ 1: Выбор услуги и времени -->
   <div id="step-select">
     <div class="card repeat-card" onclick="quickRepeat()">
       <span class="badge">БЫСТРЫЙ ПОВТОР</span>
@@ -114,7 +122,6 @@
     <div id="slots-area"></div>
   </div>
 
-  <!-- ШАГ 2: Подтверждение -->
   <div id="step-confirm" class="hidden">
     <div class="back-link" onclick="showStep('select')">← Изменить время</div>
     <div class="card">
@@ -129,73 +136,42 @@
     <div class="error-msg" id="err-name">Укажите ваше имя</div>
 
     <input type="tel" id="client-phone" placeholder="+7 (999) 000-00-00 *" oninput="clearErr('client-phone','err-phone')">
-    <div class="error-msg" id="err-phone">Введите корректный номер телефона (минимум 10 цифр)</div>
+    <div class="error-msg" id="err-phone">Введите корректный номер (минимум 10 цифр)</div>
 
     <textarea id="client-comment" rows="2" placeholder="Комментарий (необязательно)"></textarea>
     <button class="btn" onclick="submitBooking()">Подтвердить запись</button>
   </div>
 
-  <!-- ШАГ 3: Успех -->
   <div id="step-success" class="hidden success">
     <div class="success-icon">✅</div>
     <h2 id="success-title" style="margin-bottom:8px;">Вы записаны!</h2>
     <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:24px;"></p>
-    <button class="btn" onclick="Platform.close()">Закрыть окно</button>
+    <button class="btn" onclick="resetAndBack()">На главную</button>
   </div>
 
   <div class="bottom-bar" id="bottom-bar">
-    <button class="btn" id="next-btn" onclick="goToConfirm()" disabled style="opacity:0.5;">Выберите услугу и время</button>
+    <button class="btn" id="next-btn" onclick="goToConfirm()" disabled style="opacity:0.5;">Выберите свободное окошко</button>
   </div>
 
   <script>
-    const Platform = {
-      tg: window.Telegram?.WebApp,
-      init() {
-        if (this.tg && this.tg.initData) {
-          this.tg.ready();
-          this.tg.expand();
-          const u = this.tg.initDataUnsafe?.user;
-          if (u?.first_name) document.getElementById('client-name').value = u.first_name;
-        }
-      },
-      close() {
-        if (this.tg && this.tg.initData) this.tg.close();
-        else showStep('select');
-      }
-    };
-
-    const SERVICES = [
-      { id: 1, name: 'Наращивание 2D', duration: '2 ч', price: '2 200 ₽' },
-      { id: 2, name: 'Наращивание 3D', duration: '2 ч 30 мин', price: '2 500 ₽' },
-      { id: 3, name: 'Ламинирование ресниц', duration: '1 ч 15 мин', price: '1 600 ₽' },
-      { id: 4, name: 'Коррекция + окрашивание бровей', duration: '45 мин', price: '900 ₽' }
-    ];
-
-    // Генерация календаря на 31 день вперёд от сегодня
-    function generateSchedule(daysCount = 31) {
-      const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-      const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-      const baseSlots = ['10:00', '13:00', '16:00', '19:00'];
-      const res = [];
-      const now = new Date();
-      for (let i = 0; i < daysCount; i++) {
-        const d = new Date(now);
-        d.setDate(now.getDate() + i);
-        // Для примера: каждый 5-й день полностью занят (чтобы тестить лист ожидания)
-        const slots = (i % 5 === 2) ? [] : baseSlots.filter((_, idx) => (i + idx) % 3 !== 0 || idx === 0);
-        res.push({
-          num: d.getDate(),
-          mon: months[d.getMonth()],
-          date: `${d.getDate()} ${months[d.getMonth()]}`,
-          day: days[d.getDay()],
-          slots
-        });
-      }
-      return res;
+    if (window.Telegram?.WebApp?.initData) {
+      window.Telegram.WebApp.ready();
+      window.Telegram.WebApp.expand();
+      const u = window.Telegram.WebApp.initDataUnsafe?.user;
+      if (u?.first_name) document.getElementById('client-name').value = u.first_name;
     }
 
-    const SCHEDULE = generateSchedule(31);
-    let state = { service: SERVICES[0], dateIdx: 0, slot: null };
+    let SERVICES = [];
+    let SCHEDULE = [];
+    let state = { service: null, dateIdx: 0, slot: null };
+
+    async function init() {
+      const data = await API.getMasterPublic();
+      SERVICES = data.services;
+      SCHEDULE = data.schedule;
+      state.service = SERVICES[0];
+      render();
+    }
 
     function render() {
       document.getElementById('services-list').innerHTML = SERVICES.map(s => `
@@ -205,37 +181,41 @@
               <div class="service-name">${s.name}</div>
               <div class="service-meta">${s.duration}</div>
             </div>
-            <div class="price">${s.price}</div>
+            <div class="price">${s.price.toLocaleString('ru')} ₽</div>
           </div>
         </div>
       `).join('');
 
-      document.getElementById('dates-list').innerHTML = SCHEDULE.map((d, i) => `
-        <div class="date-pill ${state.dateIdx === i ? 'selected' : ''} ${d.slots.length === 0 ? 'full' : ''}" onclick="pickDate(${i})">
-          <div class="date-day">${d.day}</div>
-          <div class="date-num">${d.num}</div>
-          <div class="date-mon">${d.mon}</div>
-        </div>
-      `).join('');
+      document.getElementById('dates-list').innerHTML = SCHEDULE.map((d, i) => {
+        const hasOpen = d.slots.some(s => s.open);
+        return `
+          <div class="date-pill ${state.dateIdx === i ? 'selected' : ''} ${hasOpen ? '' : 'full'}" onclick="pickDate(${i})">
+            <div class="date-day">${d.day}</div>
+            <div class="date-num">${d.num}</div>
+            <div class="date-mon">${d.mon}</div>
+          </div>`;
+      }).join('');
 
       const curDay = SCHEDULE[state.dateIdx];
+      const openSlots = curDay.slots.filter(s => s.open);
       const slotsArea = document.getElementById('slots-area');
-      if (curDay.slots.length === 0) {
+
+      if (openSlots.length === 0) {
         slotsArea.innerHTML = `
           <div class="waitlist-box">
-            <p>На ${curDay.date} все окошки заняты. Если кто-то отменит запись, бот сразу напишет вам.</p>
+            <p>На ${curDay.label} все окошки заняты. Если кто-то отменит запись, бот сразу напишет вам.</p>
             <button class="btn btn-outline" onclick="joinWaitlist()">Записаться в лист ожидания</button>
           </div>`;
       } else {
-        slotsArea.innerHTML = `<div class="slots">` + curDay.slots.map(t => `
-          <div class="slot ${state.slot === t ? 'selected' : ''}" onclick="pickSlot('${t}')">${t}</div>
+        slotsArea.innerHTML = `<div class="slots">` + openSlots.map(s => `
+          <div class="slot ${state.slot === s.t ? 'selected' : ''}" onclick="pickSlot('${s.t}')">${s.t}</div>
         `).join('') + `</div>`;
       }
 
       const btn = document.getElementById('next-btn');
       if (state.service && state.slot) {
         btn.disabled = false; btn.style.opacity = 1;
-        btn.textContent = `Далее • ${curDay.date} в ${state.slot}`;
+        btn.textContent = `Далее • ${curDay.num} ${curDay.mon} в ${state.slot}`;
       } else {
         btn.disabled = true; btn.style.opacity = 0.5;
         btn.textContent = 'Выберите свободное окошко';
@@ -256,8 +236,8 @@
     function goToConfirm() {
       const d = SCHEDULE[state.dateIdx];
       document.getElementById('sum-service').textContent = state.service.name;
-      document.getElementById('sum-datetime').textContent = `${d.date} (${d.day}) в ${state.slot}`;
-      document.getElementById('sum-price').textContent = state.service.price;
+      document.getElementById('sum-datetime').textContent = `${d.label} в ${state.slot}`;
+      document.getElementById('sum-price').textContent = `${state.service.price.toLocaleString('ru')} ₽`;
       showStep('confirm');
     }
 
@@ -266,7 +246,7 @@
       document.getElementById(errId).style.display = 'none';
     }
 
-    function submitBooking() {
+    async function submitBooking() {
       const nameEl = document.getElementById('client-name');
       const phoneEl = document.getElementById('client-phone');
       const digits = phoneEl.value.replace(/\D/g, '');
@@ -285,22 +265,37 @@
       if (!valid) return;
 
       const d = SCHEDULE[state.dateIdx];
+      await API.createBooking({
+        serviceId: state.service.id,
+        dateIso: d.iso,
+        time: state.slot,
+        name: nameEl.value.trim(),
+        phone: phoneEl.value.trim(),
+        comment: document.getElementById('client-comment').value.trim()
+      });
+
       document.getElementById('success-title').textContent = 'Вы записаны!';
       document.getElementById('success-desc').textContent =
-        `${state.service.name} — ${d.date} в ${state.slot}. Бот пришлёт точный адрес и напоминание за 24 часа в чат.`;
+        `${state.service.name} — ${d.label} в ${state.slot}. Запись уже появилась в админ-панели мастера!`;
       showStep('success');
     }
 
-    function joinWaitlist() {
+    async function joinWaitlist() {
       const d = SCHEDULE[state.dateIdx];
+      await API.joinWaitlist({ dateIso: d.iso, name: 'Клиент', phone: '' });
       document.getElementById('success-title').textContent = 'Вы в листе ожидания';
       document.getElementById('success-desc').textContent =
-        `Как только освободится окошко на ${d.date}, бот сразу пришлёт вам уведомление.`;
+        `Как только освободится окошко на ${d.label}, бот сразу пришлёт уведомление.`;
       showStep('success');
     }
 
-    Platform.init();
-    render();
+    async function resetAndBack() {
+      state.slot = null;
+      await init();
+      showStep('select');
+    }
+
+    init();
   </script>
 </body>
 </html>
