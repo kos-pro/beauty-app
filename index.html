@@ -14,6 +14,7 @@
       --accent: var(--tg-theme-button-color, #e91e63);
       --accent-text: var(--tg-theme-button-text-color, #ffffff);
       --border: rgba(142, 142, 147, 0.2);
+      --red: #ff3b30;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -42,13 +43,14 @@
     .dates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
     .dates::-webkit-scrollbar { display: none; }
     .date-pill {
-      min-width: 62px; padding: 10px 8px; border-radius: 12px; background: var(--card);
+      min-width: 64px; padding: 10px 6px; border-radius: 12px; background: var(--card);
       text-align: center; cursor: pointer; border: 1.5px solid transparent; flex-shrink: 0;
     }
     .date-pill.selected { background: var(--accent); color: var(--accent-text); }
     .date-pill.full { opacity: 0.55; }
-    .date-day { font-size: 12px; opacity: 0.8; }
+    .date-day { font-size: 11px; opacity: 0.8; }
     .date-num { font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .date-mon { font-size: 10px; opacity: 0.75; margin-top: 1px; }
     .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
     .slot {
       padding: 12px; border-radius: 12px; background: var(--card); text-align: center;
@@ -70,6 +72,8 @@
       width: 100%; padding: 13px; border-radius: 12px; border: 1.5px solid var(--border);
       background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px;
     }
+    input.error { border-color: var(--red); }
+    .error-msg { color: var(--red); font-size: 13px; margin: -4px 0 10px 4px; display: none; }
     .hidden { display: none !important; }
     .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--accent); color: var(--accent-text); margin-bottom: 6px; }
     .back-link { font-size: 14px; color: var(--accent); font-weight: 600; margin-bottom: 14px; display: inline-block; cursor: pointer; }
@@ -103,7 +107,7 @@
     <div class="section-title">1. Выберите услугу</div>
     <div id="services-list"></div>
 
-    <div class="section-title">2. Дата</div>
+    <div class="section-title">2. Дата (на 31 день вперёд)</div>
     <div class="dates" id="dates-list"></div>
 
     <div class="section-title">3. Свободные окошки</div>
@@ -121,8 +125,12 @@
     </div>
 
     <div class="section-title">Ваши контакты</div>
-    <input type="text" id="client-name" placeholder="Ваше имя">
-    <input type="tel" id="client-phone" placeholder="+7 (999) 000-00-00">
+    <input type="text" id="client-name" placeholder="Ваше имя *" oninput="clearErr('client-name','err-name')">
+    <div class="error-msg" id="err-name">Укажите ваше имя</div>
+
+    <input type="tel" id="client-phone" placeholder="+7 (999) 000-00-00 *" oninput="clearErr('client-phone','err-phone')">
+    <div class="error-msg" id="err-phone">Введите корректный номер телефона (минимум 10 цифр)</div>
+
     <textarea id="client-comment" rows="2" placeholder="Комментарий (необязательно)"></textarea>
     <button class="btn" onclick="submitBooking()">Подтвердить запись</button>
   </div>
@@ -140,7 +148,6 @@
   </div>
 
   <script>
-    // Универсальный адаптер под Telegram / MAX / VK / Браузер
     const Platform = {
       tg: window.Telegram?.WebApp,
       init() {
@@ -157,7 +164,6 @@
       }
     };
 
-    // Тестовые данные (позже заменим на запрос к Google Apps Script)
     const SERVICES = [
       { id: 1, name: 'Наращивание 2D', duration: '2 ч', price: '2 200 ₽' },
       { id: 2, name: 'Наращивание 3D', duration: '2 ч 30 мин', price: '2 500 ₽' },
@@ -165,14 +171,30 @@
       { id: 4, name: 'Коррекция + окрашивание бровей', duration: '45 мин', price: '900 ₽' }
     ];
 
-    const SCHEDULE = [
-      { date: '28 ноя', day: 'Сб', slots: ['10:00', '13:30', '17:00'] },
-      { date: '29 ноя', day: 'Вс', slots: [] }, // Полностью занятый день для теста листа ожидания
-      { date: '30 ноя', day: 'Пн', slots: ['11:00', '14:30', '18:00'] },
-      { date: '1 дек',  day: 'Вт', slots: ['10:00', '13:00', '16:00', '19:00'] },
-      { date: '2 дек',  day: 'Ср', slots: ['12:00', '15:30'] }
-    ];
+    // Генерация календаря на 31 день вперёд от сегодня
+    function generateSchedule(daysCount = 31) {
+      const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+      const baseSlots = ['10:00', '13:00', '16:00', '19:00'];
+      const res = [];
+      const now = new Date();
+      for (let i = 0; i < daysCount; i++) {
+        const d = new Date(now);
+        d.setDate(now.getDate() + i);
+        // Для примера: каждый 5-й день полностью занят (чтобы тестить лист ожидания)
+        const slots = (i % 5 === 2) ? [] : baseSlots.filter((_, idx) => (i + idx) % 3 !== 0 || idx === 0);
+        res.push({
+          num: d.getDate(),
+          mon: months[d.getMonth()],
+          date: `${d.getDate()} ${months[d.getMonth()]}`,
+          day: days[d.getDay()],
+          slots
+        });
+      }
+      return res;
+    }
 
+    const SCHEDULE = generateSchedule(31);
     let state = { service: SERVICES[0], dateIdx: 0, slot: null };
 
     function render() {
@@ -191,7 +213,8 @@
       document.getElementById('dates-list').innerHTML = SCHEDULE.map((d, i) => `
         <div class="date-pill ${state.dateIdx === i ? 'selected' : ''} ${d.slots.length === 0 ? 'full' : ''}" onclick="pickDate(${i})">
           <div class="date-day">${d.day}</div>
-          <div class="date-num">${d.date.split(' ')[0]}</div>
+          <div class="date-num">${d.num}</div>
+          <div class="date-mon">${d.mon}</div>
         </div>
       `).join('');
 
@@ -238,7 +261,29 @@
       showStep('confirm');
     }
 
+    function clearErr(inputId, errId) {
+      document.getElementById(inputId).classList.remove('error');
+      document.getElementById(errId).style.display = 'none';
+    }
+
     function submitBooking() {
+      const nameEl = document.getElementById('client-name');
+      const phoneEl = document.getElementById('client-phone');
+      const digits = phoneEl.value.replace(/\D/g, '');
+      let valid = true;
+
+      if (!nameEl.value.trim()) {
+        nameEl.classList.add('error');
+        document.getElementById('err-name').style.display = 'block';
+        valid = false;
+      }
+      if (digits.length < 10) {
+        phoneEl.classList.add('error');
+        document.getElementById('err-phone').style.display = 'block';
+        valid = false;
+      }
+      if (!valid) return;
+
       const d = SCHEDULE[state.dateIdx];
       document.getElementById('success-title').textContent = 'Вы записаны!';
       document.getElementById('success-desc').textContent =
