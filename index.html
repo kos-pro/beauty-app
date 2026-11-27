@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Онлайн-запись</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #f4f4f7);
+      --card: var(--tg-theme-secondary-bg-color, #ffffff);
+      --text: var(--tg-theme-text-color, #1c1c1e);
+      --hint: var(--tg-theme-hint-color, #8e8e93);
+      --accent: var(--tg-theme-button-color, #e91e63);
+      --accent-text: var(--tg-theme-button-text-color, #ffffff);
+      --border: rgba(142, 142, 147, 0.2);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 90px;
+    }
+    .header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .avatar {
+      width: 52px; height: 52px; border-radius: 50%; background: var(--accent);
+      color: var(--accent-text); display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 700; flex-shrink: 0;
+    }
+    .master-name { font-size: 18px; font-weight: 700; }
+    .master-sub { font-size: 13px; color: var(--hint); margin-top: 2px; }
+    .section-title { font-size: 14px; font-weight: 600; color: var(--hint); margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
+      border: 1.5px solid transparent; transition: 0.15s; cursor: pointer;
+    }
+    .card.selected { border-color: var(--accent); }
+    .repeat-card { background: linear-gradient(135deg, rgba(233,30,99,0.12), rgba(233,30,99,0.03)); border: 1.5px dashed var(--accent); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .service-name { font-size: 16px; font-weight: 600; }
+    .service-meta { font-size: 13px; color: var(--hint); margin-top: 4px; }
+    .price { font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .dates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+    .dates::-webkit-scrollbar { display: none; }
+    .date-pill {
+      min-width: 62px; padding: 10px 8px; border-radius: 12px; background: var(--card);
+      text-align: center; cursor: pointer; border: 1.5px solid transparent; flex-shrink: 0;
+    }
+    .date-pill.selected { background: var(--accent); color: var(--accent-text); }
+    .date-pill.full { opacity: 0.55; }
+    .date-day { font-size: 12px; opacity: 0.8; }
+    .date-num { font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .slot {
+      padding: 12px; border-radius: 12px; background: var(--card); text-align: center;
+      font-size: 16px; font-weight: 600; cursor: pointer; border: 1.5px solid var(--border);
+    }
+    .slot.selected { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+    .waitlist-box { text-align: center; padding: 18px; background: var(--card); border-radius: 14px; }
+    .waitlist-box p { font-size: 14px; color: var(--hint); margin-bottom: 12px; }
+    .btn {
+      width: 100%; padding: 15px; border: none; border-radius: 14px; background: var(--accent);
+      color: var(--accent-text); font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .btn-outline { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
+    .bottom-bar {
+      position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px;
+      background: var(--card); border-top: 1px solid var(--border);
+    }
+    input, textarea {
+      width: 100%; padding: 13px; border-radius: 12px; border: 1.5px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px;
+    }
+    .hidden { display: none !important; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: var(--accent); color: var(--accent-text); margin-bottom: 6px; }
+    .back-link { font-size: 14px; color: var(--accent); font-weight: 600; margin-bottom: 14px; display: inline-block; cursor: pointer; }
+    .success { text-align: center; padding: 30px 10px; }
+    .success-icon { font-size: 54px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="avatar">А</div>
+    <div>
+      <div class="master-name">Анна • Ресницы и брови</div>
+      <div class="master-sub">р-н Соцгород (точный адрес придёт после записи)</div>
+    </div>
+  </div>
+
+  <!-- ШАГ 1: Выбор услуги и времени -->
+  <div id="step-select">
+    <div class="card repeat-card" onclick="quickRepeat()">
+      <span class="badge">БЫСТРЫЙ ПОВТОР</span>
+      <div class="row">
+        <div>
+          <div class="service-name">Наращивание 2D</div>
+          <div class="service-meta">2 ч • как в прошлый раз</div>
+        </div>
+        <div class="price">2 200 ₽</div>
+      </div>
+    </div>
+
+    <div class="section-title">1. Выберите услугу</div>
+    <div id="services-list"></div>
+
+    <div class="section-title">2. Дата</div>
+    <div class="dates" id="dates-list"></div>
+
+    <div class="section-title">3. Свободные окошки</div>
+    <div id="slots-area"></div>
+  </div>
+
+  <!-- ШАГ 2: Подтверждение -->
+  <div id="step-confirm" class="hidden">
+    <div class="back-link" onclick="showStep('select')">← Изменить время</div>
+    <div class="card">
+      <div class="service-meta">Ваша запись:</div>
+      <div class="service-name" id="sum-service" style="margin-top:4px;"></div>
+      <div class="service-meta" id="sum-datetime" style="margin-top:6px; font-size:15px; color:var(--text);"></div>
+      <div class="price" id="sum-price" style="margin-top:8px;"></div>
+    </div>
+
+    <div class="section-title">Ваши контакты</div>
+    <input type="text" id="client-name" placeholder="Ваше имя">
+    <input type="tel" id="client-phone" placeholder="+7 (999) 000-00-00">
+    <textarea id="client-comment" rows="2" placeholder="Комментарий (необязательно)"></textarea>
+    <button class="btn" onclick="submitBooking()">Подтвердить запись</button>
+  </div>
+
+  <!-- ШАГ 3: Успех -->
+  <div id="step-success" class="hidden success">
+    <div class="success-icon">✅</div>
+    <h2 id="success-title" style="margin-bottom:8px;">Вы записаны!</h2>
+    <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:24px;"></p>
+    <button class="btn" onclick="Platform.close()">Закрыть окно</button>
+  </div>
+
+  <div class="bottom-bar" id="bottom-bar">
+    <button class="btn" id="next-btn" onclick="goToConfirm()" disabled style="opacity:0.5;">Выберите услугу и время</button>
+  </div>
+
+  <script>
+    // Универсальный адаптер под Telegram / MAX / VK / Браузер
+    const Platform = {
+      tg: window.Telegram?.WebApp,
+      init() {
+        if (this.tg && this.tg.initData) {
+          this.tg.ready();
+          this.tg.expand();
+          const u = this.tg.initDataUnsafe?.user;
+          if (u?.first_name) document.getElementById('client-name').value = u.first_name;
+        }
+      },
+      close() {
+        if (this.tg && this.tg.initData) this.tg.close();
+        else showStep('select');
+      }
+    };
+
+    // Тестовые данные (позже заменим на запрос к Google Apps Script)
+    const SERVICES = [
+      { id: 1, name: 'Наращивание 2D', duration: '2 ч', price: '2 200 ₽' },
+      { id: 2, name: 'Наращивание 3D', duration: '2 ч 30 мин', price: '2 500 ₽' },
+      { id: 3, name: 'Ламинирование ресниц', duration: '1 ч 15 мин', price: '1 600 ₽' },
+      { id: 4, name: 'Коррекция + окрашивание бровей', duration: '45 мин', price: '900 ₽' }
+    ];
+
+    const SCHEDULE = [
+      { date: '28 ноя', day: 'Сб', slots: ['10:00', '13:30', '17:00'] },
+      { date: '29 ноя', day: 'Вс', slots: [] }, // Полностью занятый день для теста листа ожидания
+      { date: '30 ноя', day: 'Пн', slots: ['11:00', '14:30', '18:00'] },
+      { date: '1 дек',  day: 'Вт', slots: ['10:00', '13:00', '16:00', '19:00'] },
+      { date: '2 дек',  day: 'Ср', slots: ['12:00', '15:30'] }
+    ];
+
+    let state = { service: SERVICES[0], dateIdx: 0, slot: null };
+
+    function render() {
+      document.getElementById('services-list').innerHTML = SERVICES.map(s => `
+        <div class="card ${state.service.id === s.id ? 'selected' : ''}" onclick="pickService(${s.id})">
+          <div class="row">
+            <div>
+              <div class="service-name">${s.name}</div>
+              <div class="service-meta">${s.duration}</div>
+            </div>
+            <div class="price">${s.price}</div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('dates-list').innerHTML = SCHEDULE.map((d, i) => `
+        <div class="date-pill ${state.dateIdx === i ? 'selected' : ''} ${d.slots.length === 0 ? 'full' : ''}" onclick="pickDate(${i})">
+          <div class="date-day">${d.day}</div>
+          <div class="date-num">${d.date.split(' ')[0]}</div>
+        </div>
+      `).join('');
+
+      const curDay = SCHEDULE[state.dateIdx];
+      const slotsArea = document.getElementById('slots-area');
+      if (curDay.slots.length === 0) {
+        slotsArea.innerHTML = `
+          <div class="waitlist-box">
+            <p>На ${curDay.date} все окошки заняты. Если кто-то отменит запись, бот сразу напишет вам.</p>
+            <button class="btn btn-outline" onclick="joinWaitlist()">Записаться в лист ожидания</button>
+          </div>`;
+      } else {
+        slotsArea.innerHTML = `<div class="slots">` + curDay.slots.map(t => `
+          <div class="slot ${state.slot === t ? 'selected' : ''}" onclick="pickSlot('${t}')">${t}</div>
+        `).join('') + `</div>`;
+      }
+
+      const btn = document.getElementById('next-btn');
+      if (state.service && state.slot) {
+        btn.disabled = false; btn.style.opacity = 1;
+        btn.textContent = `Далее • ${curDay.date} в ${state.slot}`;
+      } else {
+        btn.disabled = true; btn.style.opacity = 0.5;
+        btn.textContent = 'Выберите свободное окошко';
+      }
+    }
+
+    function pickService(id) { state.service = SERVICES.find(s => s.id === id); render(); }
+    function quickRepeat() { pickService(1); document.getElementById('dates-list').scrollIntoView({ behavior: 'smooth' }); }
+    function pickDate(i) { state.dateIdx = i; state.slot = null; render(); }
+    function pickSlot(t) { state.slot = t; render(); }
+
+    function showStep(name) {
+      ['select', 'confirm', 'success'].forEach(s => document.getElementById('step-' + s).classList.add('hidden'));
+      document.getElementById('step-' + name).classList.remove('hidden');
+      document.getElementById('bottom-bar').classList.toggle('hidden', name !== 'select');
+    }
+
+    function goToConfirm() {
+      const d = SCHEDULE[state.dateIdx];
+      document.getElementById('sum-service').textContent = state.service.name;
+      document.getElementById('sum-datetime').textContent = `${d.date} (${d.day}) в ${state.slot}`;
+      document.getElementById('sum-price').textContent = state.service.price;
+      showStep('confirm');
+    }
+
+    function submitBooking() {
+      const d = SCHEDULE[state.dateIdx];
+      document.getElementById('success-title').textContent = 'Вы записаны!';
+      document.getElementById('success-desc').textContent =
+        `${state.service.name} — ${d.date} в ${state.slot}. Бот пришлёт точный адрес и напоминание за 24 часа в чат.`;
+      showStep('success');
+    }
+
+    function joinWaitlist() {
+      const d = SCHEDULE[state.dateIdx];
+      document.getElementById('success-title').textContent = 'Вы в листе ожидания';
+      document.getElementById('success-desc').textContent =
+        `Как только освободится окошко на ${d.date}, бот сразу пришлёт вам уведомление.`;
+      showStep('success');
+    }
+
+    Platform.init();
+    render();
+  </script>
+</body>
+</html>
