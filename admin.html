@@ -26,6 +26,22 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 85px;
     }
+    .loader-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(2px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 999;
+    }
+    .loader-box {
+      background: var(--card); padding: 20px 26px; border-radius: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    }
+    .spinner {
+      width: 34px; height: 34px; border: 3.5px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%; animation: spin 0.75s linear infinite;
+    }
+    .loader-text { font-size: 14px; font-weight: 600; color: var(--text); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
     .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 8px; }
     .title { font-size: 19px; font-weight: 700; }
     .section-title { font-size: 13px; font-weight: 600; color: var(--hint); margin: 16px 0 8px; text-transform: uppercase; }
@@ -120,25 +136,28 @@
 </head>
 <body>
 
+  <div class="loader-overlay" id="loader">
+    <div class="loader-box">
+      <div class="spinner"></div>
+      <div class="loader-text" id="loader-text">Загружаем данные...</div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">Готово</div>
 
-  <!-- 1. ЗАПИСИ -->
   <div id="tab-bookings">
     <div class="top-bar">
       <div class="title">Записи</div>
       <div style="display:flex; gap:6px;">
-        <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
-        <button class="btn-sm" onclick="openModal('modal-add')">+ Запись</button>
+        <a href="index.html" class="btn-sm btn-ghost" onclick="Platform.haptic('light')">← Клиент</a>
+        <button class="btn-sm" onclick="Platform.haptic('light'); openModal('modal-add')">+ Запись</button>
       </div>
     </div>
     <div id="bookings-list"></div>
   </div>
 
-  <!-- 2. ОКОШКИ -->
   <div id="tab-slots" class="hidden">
-    <div class="top-bar">
-      <div class="title">Окошки (31 день)</div>
-    </div>
+    <div class="top-bar"><div class="title">Окошки (31 день)</div></div>
     <div class="dates" id="admin-dates"></div>
     <div class="card">
       <div class="row" style="margin-bottom:6px;">
@@ -150,53 +169,35 @@
     <button class="btn-full" onclick="copyWindows()">📋 Скопировать свободные окна (7 дней)</button>
   </div>
 
-  <!-- 3. КЛИЕНТЫ -->
   <div id="tab-clients" class="hidden">
-    <div class="top-bar">
-      <div class="title">База клиентов</div>
-    </div>
+    <div class="top-bar"><div class="title">База клиентов</div></div>
     <div id="clients-list"></div>
   </div>
 
-  <!-- 4. ФИНАНСЫ -->
   <div id="tab-finance" class="hidden">
     <div class="top-bar">
       <div class="title">Финансы</div>
-      <button class="btn-sm" onclick="openExpenseModal(null)">- Расход</button>
+      <button class="btn-sm" onclick="Platform.haptic('light'); openExpenseModal(null)">- Расход</button>
     </div>
     <div class="fin-grid">
-      <div class="fin-box">
-        <div class="meta">Заработано</div>
-        <div class="fin-val green" id="fin-earned">0 ₽</div>
-      </div>
-      <div class="fin-box">
-        <div class="meta">Прогноз (записи)</div>
-        <div class="fin-val" id="fin-forecast">0 ₽</div>
-      </div>
+      <div class="fin-box"><div class="meta">Заработано</div><div class="fin-val green" id="fin-earned">0 ₽</div></div>
+      <div class="fin-box"><div class="meta">Прогноз (записи)</div><div class="fin-val" id="fin-forecast">0 ₽</div></div>
     </div>
     <div class="fin-box" style="margin-bottom:14px;">
       <div class="row">
-        <div>
-          <div class="meta">Расходы на материалы</div>
-          <div class="fin-val red" id="fin-expenses">0 ₽</div>
-        </div>
-        <div style="text-align:right;">
-          <div class="meta">Чистыми</div>
-          <div class="fin-val green" id="fin-net">0 ₽</div>
-        </div>
+        <div><div class="meta">Расходы на материалы</div><div class="fin-val red" id="fin-expenses">0 ₽</div></div>
+        <div style="text-align:right;"><div class="meta">Чистыми</div><div class="fin-val green" id="fin-net">0 ₽</div></div>
       </div>
     </div>
     <div class="meta" style="margin-bottom:8px;">Последние расходы (нажмите для правки):</div>
     <div id="expenses-list"></div>
   </div>
 
-  <!-- 5. ПРОФИЛЬ И УСЛУГИ -->
   <div id="tab-profile" class="hidden">
     <div class="top-bar">
       <div class="title">Профиль и услуги</div>
-      <a href="index.html" class="btn-sm btn-ghost">← Клиент</a>
+      <a href="index.html" class="btn-sm btn-ghost" onclick="Platform.haptic('light')">← Клиент</a>
     </div>
-
     <div class="section-title">Данные мастера</div>
     <div class="card">
       <label class="meta">Имя и специализация</label>
@@ -209,15 +210,13 @@
       <input type="text" id="p-sbp" placeholder="https://...">
       <button class="btn-full" onclick="saveProfile()">Сохранить профиль</button>
     </div>
-
     <div class="row" style="margin: 18px 0 10px;">
       <div class="section-title" style="margin:0;">Прайс-лист</div>
-      <button class="btn-sm" onclick="openServiceModal(null)">+ Услуга</button>
+      <button class="btn-sm" onclick="Platform.haptic('light'); openServiceModal(null)">+ Услуга</button>
     </div>
     <div id="admin-services-list"></div>
   </div>
 
-  <!-- МОДАЛКИ -->
   <div id="modal-add" class="modal hidden" onclick="if(event.target===this) closeModal('modal-add')">
     <div class="modal-body">
       <div class="title" style="margin-bottom:14px;">Новая запись вручную</div>
@@ -257,7 +256,7 @@
   <div id="modal-service" class="modal hidden" onclick="if(event.target===this) closeModal('modal-service')">
     <div class="modal-body">
       <div class="title" id="srv-modal-title" style="margin-bottom:14px;">Услуга</div>
-      <input type="text" id="s-name" placeholder="Название (например, Маникюр с покрытием)">
+      <input type="text" id="s-name" placeholder="Название">
       <input type="text" id="s-dur" placeholder="Длительность (например, 2 ч)">
       <input type="number" id="s-price" placeholder="Цена, ₽">
       <button class="btn-full" onclick="saveService()">Сохранить услугу</button>
@@ -265,7 +264,6 @@
     </div>
   </div>
 
-  <!-- НИЖНЕЕ МЕНЮ (5 вкладок) -->
   <div class="tabs">
     <div class="tab active" onclick="switchTab('bookings', this)"><span class="tab-icon">📅</span>Записи</div>
     <div class="tab" onclick="switchTab('slots', this)"><span class="tab-icon">⏰</span>Окошки</div>
@@ -277,12 +275,16 @@
   <script>
     Platform.init();
 
-
     let DATA = null;
     let selectedDayIdx = 0;
     let editingExpenseId = null;
     let editingClientId = null;
     let editingServiceId = null;
+
+    function setLoading(show, text = 'Загрузка...') {
+      document.getElementById('loader-text').textContent = text;
+      document.getElementById('loader').classList.toggle('hidden', !show);
+    }
 
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -290,16 +292,30 @@
       setTimeout(() => t.classList.remove('show'), 2000);
     }
 
-    async function refresh() {
-      DATA = await API.getAdminData();
-      renderBookings();
-      renderSlots();
-      renderClients();
-      renderFinance();
-      renderProfile();
-      document.getElementById('m-date').innerHTML = DATA.schedule.map(d =>
-        `<option value="${d.iso}">${d.label}</option>`
-      ).join('');
+    async function runWithLoader(text, fn) {
+      setLoading(true, text);
+      try {
+        await fn();
+      } catch (e) {
+        Platform.haptic('error');
+        showToast('Ошибка: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function refresh(loadingText = 'Обновляем данные...') {
+      await runWithLoader(loadingText, async () => {
+        DATA = await API.getAdminData();
+        renderBookings();
+        renderSlots();
+        renderClients();
+        renderFinance();
+        renderProfile();
+        document.getElementById('m-date').innerHTML = DATA.schedule.map(d =>
+          `<option value="${d.iso}">${d.label}</option>`
+        ).join('');
+      });
     }
 
     function renderBookings() {
@@ -313,27 +329,52 @@
           <div class="meta">${b.service} • ${Number(b.price).toLocaleString('ru')} ₽</div>
           ${b.note ? `<div class="note">${b.note}</div>` : ''}
           <div class="actions">
-            ${b.status === 'pending' ? `<button class="act-btn" onclick="confirmBooking(${b.id})">✅ Подтвердить</button>` : ''}
-            <button class="act-btn danger" onclick="cancelBooking(${b.id})">✖ Отменить</button>
+            ${b.status === 'pending' ? `<button class="act-btn" onclick="confirmBooking('${b.id}')">✅ Подтвердить</button>` : ''}
+            <button class="act-btn danger" onclick="cancelBooking('${b.id}')">✖ Отменить</button>
           </div>
         </div>
       `).join('') || '<p class="meta" style="text-align:center; padding:30px;">Активных записей пока нет</p>';
     }
 
-    async function confirmBooking(id) { await API.updateBooking(id, 'confirmed'); await refresh(); showToast('Подтверждено'); }
-    async function cancelBooking(id) { await API.updateBooking(id, 'cancelled'); await refresh(); showToast('Отменено, слот открыт'); }
+    async function confirmBooking(id) {
+      Platform.haptic('medium');
+      await runWithLoader('Подтверждаем...', async () => {
+        await API.updateBooking(id, 'confirmed');
+        DATA = await API.getAdminData();
+        renderBookings();
+        Platform.haptic('success');
+        showToast('Подтверждено');
+      });
+    }
+
+    async function cancelBooking(id) {
+      Platform.haptic('medium');
+      await runWithLoader('Отменяем запись...', async () => {
+        await API.updateBooking(id, 'cancelled');
+        DATA = await API.getAdminData();
+        renderBookings(); renderSlots(); renderFinance();
+        Platform.haptic('success');
+        showToast('Отменено, слот открыт');
+      });
+    }
 
     async function addManualBooking() {
       const name = document.getElementById('m-name').value.trim();
-      if (!name) return showToast('Введите имя клиента');
-      await API.addManualBooking({
-        dateIso: document.getElementById('m-date').value,
-        time: document.getElementById('m-time').value.trim() || '16:00',
-        name,
-        service: document.getElementById('m-service').value.trim(),
-        price: document.getElementById('m-price').value
+      if (!name) { Platform.haptic('error'); return showToast('Введите имя клиента'); }
+      closeModal('modal-add');
+      await runWithLoader('Сохраняем запись...', async () => {
+        await API.addManualBooking({
+          dateIso: document.getElementById('m-date').value,
+          time: document.getElementById('m-time').value.trim() || '16:00',
+          name,
+          service: document.getElementById('m-service').value.trim(),
+          price: document.getElementById('m-price').value
+        });
+        DATA = await API.getAdminData();
+        renderBookings(); renderSlots(); renderFinance();
+        Platform.haptic('success');
+        showToast('Запись добавлена');
       });
-      closeModal('modal-add'); await refresh(); showToast('Запись добавлена');
     }
 
     function renderSlots() {
@@ -350,10 +391,19 @@
         <div class="slot ${s.open ? '' : 'closed'}" onclick="toggleSlot('${cur.iso}', '${s.t}')">${s.t}</div>
       `).join('');
     }
-    function pickAdminDay(i) { selectedDayIdx = i; renderSlots(); }
-    async function toggleSlot(dateIso, time) { await API.toggleSlot(dateIso, time); await refresh(); }
+    function pickAdminDay(i) { Platform.haptic('light'); selectedDayIdx = i; renderSlots(); }
+
+    async function toggleSlot(dateIso, time) {
+      Platform.haptic('light');
+      await runWithLoader('Обновляем слот...', async () => {
+        await API.toggleSlot(dateIso, time);
+        DATA = await API.getAdminData();
+        renderSlots();
+      });
+    }
 
     function copyWindows() {
+      Platform.haptic('success');
       let text = '✨ Девочки, свободные окошки на ближайшую неделю:\n\n';
       DATA.schedule.slice(0, 7).forEach(d => {
         const open = d.slots.filter(s => s.open).map(s => s.t);
@@ -365,12 +415,10 @@
 
     function renderClients() {
       document.getElementById('clients-list').innerHTML = DATA.clients.map(c => `
-        <div class="card clickable ${c.blacklisted ? 'blocked' : ''}" onclick="openClientModal(${c.id})">
+        <div class="card clickable ${c.blacklisted ? 'blocked' : ''}" onclick="openClientModal('${c.id}')">
           <div class="row">
             <div style="font-weight:700; font-size:16px;">${c.name}</div>
-            ${c.blacklisted
-              ? '<span class="status blocked">Чёрный список</span>'
-              : `<span class="meta">Визитов: ${c.visits || 1}</span>`}
+            ${c.blacklisted ? '<span class="status blocked">Чёрный список</span>' : `<span class="meta">Визитов: ${c.visits || 1}</span>`}
           </div>
           <div class="meta">${c.phone || 'Без телефона'}</div>
           ${c.note ? `<div class="note">${c.note}</div>` : ''}
@@ -379,8 +427,9 @@
     }
 
     function openClientModal(id) {
+      Platform.haptic('light');
       editingClientId = id;
-      const c = DATA.clients.find(x => x.id === id);
+      const c = DATA.clients.find(x => String(x.id) === String(id));
       document.getElementById('c-name').value = c.name;
       document.getElementById('c-phone').value = c.phone;
       document.getElementById('c-note').value = c.note || '';
@@ -389,14 +438,20 @@
     }
 
     async function saveClient() {
-      await API.saveClient({
-        id: editingClientId,
-        name: document.getElementById('c-name').value.trim(),
-        phone: document.getElementById('c-phone').value.trim(),
-        note: document.getElementById('c-note').value.trim(),
-        blacklisted: document.getElementById('c-black').checked
+      closeModal('modal-client');
+      await runWithLoader('Сохраняем клиента...', async () => {
+        await API.saveClient({
+          id: editingClientId,
+          name: document.getElementById('c-name').value.trim(),
+          phone: document.getElementById('c-phone').value.trim(),
+          note: document.getElementById('c-note').value.trim(),
+          blacklisted: document.getElementById('c-black').checked
+        });
+        DATA = await API.getAdminData();
+        renderClients();
+        Platform.haptic('success');
+        showToast('Клиент обновлён');
       });
-      closeModal('modal-client'); await refresh(); showToast('Клиент обновлён');
     }
 
     function renderFinance() {
@@ -406,7 +461,7 @@
       document.getElementById('fin-expenses').textContent = expSum.toLocaleString('ru') + ' ₽';
       document.getElementById('fin-net').textContent = (DATA.earned - expSum).toLocaleString('ru') + ' ₽';
       document.getElementById('expenses-list').innerHTML = DATA.expenses.map(e => `
-        <div class="card row clickable" onclick="openExpenseModal(${e.id})">
+        <div class="card row clickable" onclick="openExpenseModal('${e.id}')">
           <div><div style="font-weight:600;">${e.title} <span style="opacity:0.5; font-size:12px;">✏️</span></div><div class="meta">${e.date}</div></div>
           <div style="font-weight:700; color:var(--red);">-${e.sum.toLocaleString('ru')} ₽</div>
         </div>
@@ -414,6 +469,7 @@
     }
 
     function openExpenseModal(id) {
+      Platform.haptic('light');
       editingExpenseId = id;
       const delBtn = document.getElementById('e-delete-btn');
       if (id === null) {
@@ -421,50 +477,69 @@
         document.getElementById('e-title').value = ''; document.getElementById('e-sum').value = '';
         delBtn.classList.add('hidden');
       } else {
-        const item = DATA.expenses.find(e => e.id === id);
+        const item = DATA.expenses.find(e => String(e.id) === String(id));
         document.getElementById('exp-modal-title').textContent = 'Редактировать расход';
         document.getElementById('e-title').value = item.title; document.getElementById('e-sum').value = item.sum;
         delBtn.classList.remove('hidden');
       }
       openModal('modal-expense');
     }
+
     async function saveExpense() {
       const title = document.getElementById('e-title').value.trim();
       const sum = Number(document.getElementById('e-sum').value);
-      if (!title || !sum) return showToast('Заполните поля');
-      await API.saveExpense({ id: editingExpenseId, title, sum });
-      closeModal('modal-expense'); await refresh(); showToast('Сохранено');
+      if (!title || !sum) { Platform.haptic('error'); return showToast('Заполните поля'); }
+      closeModal('modal-expense');
+      await runWithLoader('Сохраняем расход...', async () => {
+        await API.saveExpense({ id: editingExpenseId, title, sum });
+        DATA = await API.getAdminData();
+        renderFinance();
+        Platform.haptic('success');
+        showToast('Сохранено');
+      });
     }
-    async function deleteExpense() { await API.deleteExpense(editingExpenseId); closeModal('modal-expense'); await refresh(); showToast('Удалено'); }
+
+    async function deleteExpense() {
+      closeModal('modal-expense');
+      await runWithLoader('Удаляем...', async () => {
+        await API.deleteExpense(editingExpenseId);
+        DATA = await API.getAdminData();
+        renderFinance();
+        Platform.haptic('success');
+        showToast('Удалено');
+      });
+    }
 
     function renderProfile() {
       document.getElementById('p-name').value = DATA.profile.name;
       document.getElementById('p-public').value = DATA.profile.publicLocation;
       document.getElementById('p-exact').value = DATA.profile.exactAddress;
       document.getElementById('p-sbp').value = DATA.profile.sbpLink || '';
-
       document.getElementById('admin-services-list').innerHTML = DATA.services.map(s => `
-        <div class="card row clickable" onclick="openServiceModal(${s.id})">
-          <div>
-            <div style="font-weight:600;">${s.name} <span style="opacity:0.5; font-size:12px;">✏️</span></div>
-            <div class="meta">${s.duration}</div>
-          </div>
+        <div class="card row clickable" onclick="openServiceModal('${s.id}')">
+          <div><div style="font-weight:600;">${s.name} <span style="opacity:0.5; font-size:12px;">✏️</span></div><div class="meta">${s.duration}</div></div>
           <div style="font-weight:700;">${Number(s.price).toLocaleString('ru')} ₽</div>
         </div>
       `).join('');
     }
 
     async function saveProfile() {
-      await API.saveProfile({
-        name: document.getElementById('p-name').value.trim(),
-        publicLocation: document.getElementById('p-public').value.trim(),
-        exactAddress: document.getElementById('p-exact').value.trim(),
-        sbpLink: document.getElementById('p-sbp').value.trim()
+      await runWithLoader('Сохраняем профиль...', async () => {
+        await API.saveProfile({
+          name: document.getElementById('p-name').value.trim(),
+          publicLocation: document.getElementById('p-public').value.trim(),
+          exactAddress: document.getElementById('p-exact').value.trim(),
+          sbpLink: document.getElementById('p-sbp').value.trim()
+        });
+        DATA = await API.getAdminData();
+        renderProfile();
+        Platform.haptic('success');
+        showToast('Профиль сохранён');
       });
-      await refresh(); showToast('Профиль сохранён');
     }
 
     function openServiceModal(id) {
+      Platform.haptic('light');
       editingServiceId = id;
       const delBtn = document.getElementById('s-delete-btn');
       if (id === null) {
@@ -472,7 +547,7 @@
         document.getElementById('s-name').value = ''; document.getElementById('s-dur').value = '2 ч'; document.getElementById('s-price').value = '';
         delBtn.classList.add('hidden');
       } else {
-        const s = DATA.services.find(x => x.id === id);
+        const s = DATA.services.find(x => String(x.id) === String(id));
         document.getElementById('srv-modal-title').textContent = 'Редактировать услугу';
         document.getElementById('s-name').value = s.name; document.getElementById('s-dur').value = s.duration; document.getElementById('s-price').value = s.price;
         delBtn.classList.remove('hidden');
@@ -484,17 +559,30 @@
       const name = document.getElementById('s-name').value.trim();
       const duration = document.getElementById('s-dur').value.trim() || '1 ч';
       const price = Number(document.getElementById('s-price').value);
-      if (!name || !price) return showToast('Укажите название и цену');
-      await API.saveService({ id: editingServiceId, name, duration, price });
-      closeModal('modal-service'); await refresh(); showToast('Услуга сохранена');
+      if (!name || !price) { Platform.haptic('error'); return showToast('Укажите название и цену'); }
+      closeModal('modal-service');
+      await runWithLoader('Сохраняем услугу...', async () => {
+        await API.saveService({ id: editingServiceId, name, duration, price });
+        DATA = await API.getAdminData();
+        renderProfile();
+        Platform.haptic('success');
+        showToast('Услуга сохранена');
+      });
     }
 
     async function deleteService() {
-      await API.deleteService(editingServiceId);
-      closeModal('modal-service'); await refresh(); showToast('Услуга удалена');
+      closeModal('modal-service');
+      await runWithLoader('Удаляем услугу...', async () => {
+        await API.deleteService(editingServiceId);
+        DATA = await API.getAdminData();
+        renderProfile();
+        Platform.haptic('success');
+        showToast('Услуга удалена');
+      });
     }
 
     function switchTab(name, el) {
+      Platform.haptic('light');
       ['bookings', 'slots', 'clients', 'finance', 'profile'].forEach(t => document.getElementById('tab-' + t).classList.add('hidden'));
       document.getElementById('tab-' + name).classList.remove('hidden');
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -504,7 +592,7 @@
     function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
-    refresh();
+    refresh('Загружаем админку...');
   </script>
 </body>
 </html>
