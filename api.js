@@ -1,6 +1,10 @@
-// Единый слой API. Сейчас работает на localStorage, позже заменим на fetch() к Google Apps Script.
+// Единый слой API (v2). Позже заменим localStorage на fetch() к Google Apps Script.
 const API = (() => {
-  const DB_KEY = 'beauty_mvp_db_v1';
+  const DB_KEY = 'beauty_mvp_db_v2';
+
+  function normPhone(p) {
+    return String(p || '').replace(/\D/g, '');
+  }
 
   function createInitialDB() {
     const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -21,17 +25,27 @@ const API = (() => {
         label: `${d.getDate()} ${months[d.getMonth()]} (${days[d.getDay()]})`,
         slots: defaultTimes.map((t, idx) => ({
           t,
-          open: i === 2 ? false : !(i === 0 && idx === 0) // 3-й день занят для теста листа ожидания
+          open: i === 2 ? false : !(i === 0 && idx === 0)
         }))
       });
     }
 
     return {
+      profile: {
+        name: 'Анна • Ресницы и брови',
+        publicLocation: 'р-н Соцгород',
+        exactAddress: 'ул. Ленина, д. 15, кв. 42 (домофон 42К)',
+        sbpLink: ''
+      },
       services: [
         { id: 1, name: 'Наращивание 2D', duration: '2 ч', price: 2200 },
         { id: 2, name: 'Наращивание 3D', duration: '2 ч 30 мин', price: 2500 },
         { id: 3, name: 'Ламинирование ресниц', duration: '1 ч 15 мин', price: 1600 },
         { id: 4, name: 'Коррекция + окрашивание бровей', duration: '45 мин', price: 900 }
+      ],
+      clients: [
+        { id: 1, name: 'Елена Смирнова', phone: '+79991112233', note: 'Изгиб D, 9-12 мм. Всегда вовремя.', blacklisted: false, visits: 4 },
+        { id: 2, name: 'Ксения', phone: '+79995556677', note: '⚠️ Аллергия на обычный клей!', blacklisted: false, visits: 2 }
       ],
       schedule,
       bookings: [
@@ -67,17 +81,35 @@ const API = (() => {
   return {
     async getMasterPublic() {
       const db = load();
-      return { services: db.services, schedule: db.schedule };
+      return { profile: db.profile, services: db.services, schedule: db.schedule };
     },
 
     async createBooking({ serviceId, dateIso, time, name, phone, comment }) {
       const db = load();
+      const digits = normPhone(phone);
+
+      // Проверка чёрного списка по номеру телефона
+      let client = db.clients.find(c => normPhone(c.phone) === digits && digits.length >= 10);
+      if (client && client.blacklisted) {
+        throw new Error('Онлайн-запись для этого номера недоступна. Напишите мастеру лично.');
+      }
+
       const day = db.schedule.find(d => d.iso === dateIso);
       const slot = day?.slots.find(s => s.t === time);
       if (!slot || !slot.open) throw new Error('Это окошко уже заняли');
 
       const service = db.services.find(s => s.id === serviceId);
       slot.open = false;
+
+      // Склейка или создание клиента в базе
+      if (client) {
+        client.visits = (client.visits || 0) + 1;
+        if (name) client.name = name;
+      } else {
+        db.clients.unshift({
+          id: Date.now(), name, phone, note: comment || '', blacklisted: false, visits: 1
+        });
+      }
 
       const booking = {
         id: Date.now(),
@@ -93,7 +125,7 @@ const API = (() => {
       };
       db.bookings.unshift(booking);
       save(db);
-      return booking;
+      return { booking, exactAddress: db.profile.exactAddress };
     },
 
     async joinWaitlist({ dateIso, name, phone }) {
@@ -108,6 +140,9 @@ const API = (() => {
       const activeBookings = db.bookings.filter(b => b.status !== 'cancelled');
       const forecast = activeBookings.reduce((sum, b) => sum + Number(b.price || 0), 0);
       return {
+        profile: db.profile,
+        services: db.services,
+        clients: db.clients,
         bookings: activeBookings,
         schedule: db.schedule,
         expenses: db.expenses,
@@ -121,7 +156,6 @@ const API = (() => {
       const b = db.bookings.find(x => x.id === id);
       if (!b) return;
       b.status = status;
-      // При отмене автоматически возвращаем окошко в свободные
       if (status === 'cancelled') {
         const day = db.schedule.find(d => d.iso === b.dateIso);
         const slot = day?.slots.find(s => s.t === b.time);
@@ -177,6 +211,45 @@ const API = (() => {
     async deleteExpense(id) {
       const db = load();
       db.expenses = db.expenses.filter(e => e.id !== id);
+      save(db);
+      return { ok: true };
+    },
+
+    async saveClient({ id, name, phone, note, blacklisted }) {
+      const db = load();
+      const c = db.clients.find(x => x.id === id);
+      if (c) {
+        c.name = name;
+        c.phone = phone;
+        c.note = note;
+        c.blacklisted = Boolean(blacklisted);
+      }
+      save(db);
+      return { ok: true };
+    },
+
+    async saveProfile(profile) {
+      const db = load();
+      db.profile = { ...db.profile, ...profile };
+      save(db);
+      return { ok: true };
+    },
+
+    async saveService({ id, name, duration, price }) {
+      const db = load();
+      if (id === null) {
+        db.services.push({ id: Date.now(), name, duration, price: Number(price) });
+      } else {
+        const s = db.services.find(x => x.id === id);
+        if (s) { s.name = name; s.duration = duration; s.price = Number(price); }
+      }
+      save(db);
+      return { ok: true };
+    },
+
+    async deleteService(id) {
+      const db = load();
+      db.services = db.services.filter(x => x.id !== id);
       save(db);
       return { ok: true };
     }
