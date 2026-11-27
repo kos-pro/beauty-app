@@ -69,6 +69,35 @@
     .day-group-title {
       font-size: 14px; font-weight: 700; color: var(--accent); margin: 14px 0 8px 2px;
     }
+
+    /* КАЛЕНДАРЬ ПО ДНЯМ */
+    .cal-box {
+      background: var(--card); border-radius: 14px; padding: 12px; margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 6px;
+      text-align: center; font-size: 11px; font-weight: 600; color: var(--hint);
+    }
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
+    }
+    .cal-cell {
+      aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; cursor: pointer; position: relative;
+      background: var(--bg); border: 1.5px solid transparent; transition: 0.15s;
+    }
+    .cal-cell.empty { background: transparent; cursor: default; }
+    .cal-cell.selected { background: var(--accent); color: var(--accent-text); }
+    .cal-cell.has-bookings { border-color: rgba(233, 30, 99, 0.4); }
+    .cal-num { font-size: 14px; font-weight: 700; line-height: 1; }
+    .cal-mon { font-size: 9px; opacity: 0.7; margin-top: 1px; }
+    .cal-dot {
+      width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+      margin-top: 2px;
+    }
+    .cal-cell.selected .cal-dot { background: var(--accent-text); }
+
     .card {
       background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
       border-left: 4px solid transparent;
@@ -190,6 +219,7 @@
       <div class="sort-pill" id="sort-days" onclick="setSort('days')">По дням</div>
     </div>
 
+    <div id="bookings-calendar" class="hidden"></div>
     <div id="bookings-list"></div>
   </div>
 
@@ -353,6 +383,7 @@
 
     let DATA = null;
     let bookingSort = 'new'; // 'new' | 'soon' | 'days'
+    let selectedBookingIso = null;
     let selectedDayIdx = 0;
     let editingExpenseId = null;
     let editingClientId = null;
@@ -384,6 +415,9 @@
     async function refresh(loadingText = 'Обновляем данные...') {
       await runWithLoader(loadingText, async () => {
         DATA = await API.getAdminData();
+        if (!selectedBookingIso && DATA.schedule.length) {
+          selectedBookingIso = DATA.schedule[0].iso;
+        }
         renderBookings();
         renderSlots();
         renderClients();
@@ -400,6 +434,12 @@
       Platform.haptic('light');
       bookingSort = mode;
       ['new', 'soon', 'days'].forEach(m => document.getElementById('sort-' + m).classList.toggle('active', m === mode));
+      renderBookings();
+    }
+
+    function pickCalendarDay(iso) {
+      Platform.haptic('light');
+      selectedBookingIso = iso;
       renderBookings();
     }
 
@@ -421,21 +461,64 @@
     }
 
     function renderBookings() {
+      const calEl = document.getElementById('bookings-calendar');
       const container = document.getElementById('bookings-list');
+
+      // 1. ПО ДНЯМ (Календарь-квадратики)
+      if (bookingSort === 'days') {
+        calEl.classList.remove('hidden');
+        const bookedDates = new Set(DATA.bookings.map(b => b.dateIso));
+        const dayOrder = { 'Пн': 0, 'Вт': 1, 'Ср': 2, 'Чт': 3, 'Пт': 4, 'Сб': 5, 'Вс': 6 };
+        const offset = DATA.schedule.length ? (dayOrder[DATA.schedule[0].day] || 0) : 0;
+
+        let cells = '';
+        for (let i = 0; i < offset; i++) cells += `<div class="cal-cell empty"></div>`;
+
+        DATA.schedule.forEach((d, idx) => {
+          const isSelected = d.iso === selectedBookingIso;
+          const hasB = bookedDates.has(d.iso);
+          const showMon = idx === 0 || d.num === 1;
+          cells += `
+            <div class="cal-cell ${isSelected ? 'selected' : ''} ${hasB ? 'has-bookings' : ''}" onclick="pickCalendarDay('${d.iso}')">
+              <div class="cal-num">${d.num}</div>
+              ${showMon ? `<div class="cal-mon">${d.mon}</div>` : ''}
+              ${hasB ? `<div class="cal-dot"></div>` : ''}
+            </div>`;
+        });
+
+        calEl.innerHTML = `
+          <div class="cal-box">
+            <div class="cal-weekdays"><div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div></div>
+            <div class="cal-grid">${cells}</div>
+          </div>`;
+
+        const curDay = DATA.schedule.find(d => d.iso === selectedBookingIso);
+        const dayBookings = DATA.bookings
+          .filter(b => b.dateIso === selectedBookingIso)
+          .sort((a, b) => a.time.localeCompare(b.time));
+
+        container.innerHTML = `<div class="day-group-title">📅 ${curDay ? curDay.label : selectedBookingIso}</div>` +
+          (dayBookings.length
+            ? dayBookings.map(b => bookingCardHTML(b, true)).join('')
+            : '<p class="meta" style="text-align:center; padding:24px;">На этот день записей нет</p>');
+        return;
+      }
+
+      calEl.classList.add('hidden');
       if (!DATA.bookings.length) {
         container.innerHTML = '<p class="meta" style="text-align:center; padding:30px;">Активных записей пока нет</p>';
         return;
       }
 
       const list = [...DATA.bookings];
+
+      // 2. НОВЫЕ
       if (bookingSort === 'new') {
-        // Сначала неподтверждённые, внутри — по новизне
         list.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1) || Number(b.id) - Number(a.id));
         container.innerHTML = list.map(b => bookingCardHTML(b, false)).join('');
-      } else if (bookingSort === 'soon') {
-        list.sort((a, b) => (a.dateIso + ' ' + a.time).localeCompare(b.dateIso + ' ' + b.time));
-        container.innerHTML = list.map(b => bookingCardHTML(b, false)).join('');
-      } else {
+      }
+      // 3. БЛИЖАЙШИЕ (сгруппировано с заголовками дат)
+      else {
         list.sort((a, b) => (a.dateIso + ' ' + a.time).localeCompare(b.dateIso + ' ' + b.time));
         const groups = {};
         list.forEach(b => {
@@ -515,8 +598,6 @@
       document.getElementById('slots-manager').innerHTML = cur.slots.map(s => `
         <div class="slot ${s.open ? '' : 'closed'}" onclick="toggleSlot('${cur.iso}', '${s.t}')">${s.t}</div>
       `).join('');
-
-      // Выводим список свободных окон на 30 дней
       document.getElementById('windows-preview').textContent = formatWindowsText(30);
     }
 
