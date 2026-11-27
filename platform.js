@@ -1,51 +1,28 @@
-// Универсальный адаптер для Telegram, MAX, ВКонтакте и обычного браузера
 const Platform = (() => {
   const params = new URLSearchParams(window.location.search);
   let current = 'web';
   let user = { id: null, name: '', platform: 'web', initData: '' };
 
   function detect() {
-    // 1. Telegram Mini App
     if (window.Telegram?.WebApp?.initData) {
       current = 'telegram';
       const tg = window.Telegram.WebApp;
       const u = tg.initDataUnsafe?.user || {};
-      user = {
-        id: u.id ? String(u.id) : null,
-        name: u.first_name || '',
-        platform: 'telegram',
-        initData: tg.initData
-      };
+      user = { id: u.id ? String(u.id) : null, name: u.first_name || '', platform: 'telegram', initData: tg.initData };
       return;
     }
-
-    // 2. MAX Mini App (MAX Bridge)
     if (window.WebApp && (window.WebApp.initData || window.WebApp.initDataUnsafe)) {
       current = 'max';
       const max = window.WebApp;
       const u = max.initDataUnsafe?.user || {};
-      user = {
-        id: u.id ? String(u.id) : null,
-        name: u.first_name || u.name || '',
-        platform: 'max',
-        initData: max.initData || ''
-      };
+      user = { id: u.id ? String(u.id) : null, name: u.first_name || u.name || '', platform: 'max', initData: max.initData || '' };
       return;
     }
-
-    // 3. ВКонтакте (VK Mini Apps)
     if (params.has('vk_user_id')) {
       current = 'vk';
-      user = {
-        id: params.get('vk_user_id'),
-        name: '',
-        platform: 'vk',
-        initData: window.location.search
-      };
+      user = { id: params.get('vk_user_id'), name: '', platform: 'vk', initData: window.location.search };
       return;
     }
-
-    // 4. Обычный браузер (WhatsApp, Авито, прямая ссылка)
     current = 'web';
     user = { id: null, name: '', platform: 'web', initData: '' };
   }
@@ -56,39 +33,49 @@ const Platform = (() => {
       if (current === 'telegram') {
         window.Telegram.WebApp.ready();
         window.Telegram.WebApp.expand();
-      } else if (current === 'max') {
-        if (typeof window.WebApp.ready === 'function') window.WebApp.ready();
+      } else if (current === 'max' && typeof window.WebApp.ready === 'function') {
+        window.WebApp.ready();
       } else if (current === 'vk' && window.vkBridge) {
         window.vkBridge.send('VKWebAppInit');
       }
       return user;
     },
 
-    getPlatform() {
-      return current;
-    },
+    getPlatform() { return current; },
+    getUser() { return user; },
 
-    getUser() {
-      return user;
-    },
-
-    // Достаёт ID мастера из диплинка (?master=m_01, ?start=m_01 или start_param в TG)
     getMasterId() {
       const tgStart = window.Telegram?.WebApp?.initDataUnsafe?.start_param;
       const maxStart = window.WebApp?.initDataUnsafe?.start_param;
       return params.get('master') || params.get('start') || params.get('ref') || tgStart || maxStart || 'm_01';
     },
 
-    // Нативное открытие внешних ссылок (например, СБП)
+    // Виброотклик: 'light' | 'medium' | 'success' | 'error'
+    haptic(type = 'light') {
+      try {
+        if (current === 'telegram' && window.Telegram.WebApp.HapticFeedback) {
+          const hf = window.Telegram.WebApp.HapticFeedback;
+          if (type === 'success' || type === 'error') hf.notificationOccurred(type);
+          else hf.impactOccurred(type);
+          return;
+        }
+        if (current === 'vk' && window.vkBridge) {
+          window.vkBridge.send('VKWebAppTapticImpactOccurred', { style: type === 'medium' ? 'medium' : 'light' });
+          return;
+        }
+        if (navigator.vibrate) {
+          if (type === 'success') navigator.vibrate([15, 40, 20]);
+          else if (type === 'error') navigator.vibrate([30, 40, 30]);
+          else navigator.vibrate(12);
+        }
+      } catch (_) {}
+    },
+
     openLink(url) {
       if (!url) return;
-      if (current === 'telegram' && window.Telegram.WebApp.openLink) {
-        window.Telegram.WebApp.openLink(url);
-      } else if (current === 'max' && window.WebApp.openLink) {
-        window.WebApp.openLink(url);
-      } else {
-        window.open(url, '_blank');
-      }
+      if (current === 'telegram' && window.Telegram.WebApp.openLink) window.Telegram.WebApp.openLink(url);
+      else if (current === 'max' && window.WebApp.openLink) window.WebApp.openLink(url);
+      else window.open(url, '_blank');
     },
 
     close() {
