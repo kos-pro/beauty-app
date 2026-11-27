@@ -6,6 +6,7 @@
   <title>Онлайн-запись</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="api.js"></script>
+  <script src="platform.js"></script>
   <style>
     :root {
       --bg: var(--tg-theme-bg-color, #f4f4f7);
@@ -152,13 +153,9 @@
   </div>
 
   <script>
-    if (window.Telegram?.WebApp?.initData) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
-      const u = window.Telegram.WebApp.initDataUnsafe?.user;
-      if (u?.first_name) document.getElementById('client-name').value = u.first_name;
-    }
-
+    const currentUser = Platform.init();
+    if (currentUser.name) document.getElementById('client-name').value = currentUser.name;
+    
     let PROFILE = null;
     let SERVICES = [];
     let SCHEDULE = [];
