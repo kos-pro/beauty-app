@@ -16,13 +16,22 @@
       --hint: var(--tg-theme-hint-color, #8e8e93);
       --accent: var(--tg-theme-button-color, #e91e63);
       --accent-text: var(--tg-theme-button-text-color, #ffffff);
-      --border: rgba(142, 142, 147, 0.2);
+      --border: rgba(142, 142, 147, 0.22);
+      --green: #34c759;
+      --orange: #ff9500;
       --red: #ff3b30;
+      --blue: #007aff;
+    }
+    [data-theme="light"] {
+      --bg: #f4f4f7; --card: #ffffff; --text: #1c1c1e; --hint: #8e8e93; --border: rgba(0, 0, 0, 0.1);
+    }
+    [data-theme="dark"] {
+      --bg: #121214; --card: #1e1e22; --text: #f2f2f7; --hint: #98989f; --border: rgba(255, 255, 255, 0.12);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 90px;
+      background: var(--bg); color: var(--text); padding: 16px; padding-bottom: 145px; transition: background 0.2s, color 0.2s;
     }
     .loader-overlay {
       position: fixed; inset: 0; background: rgba(0,0,0,0.35); backdrop-filter: blur(2px);
@@ -31,7 +40,7 @@
     .loader-box {
       background: var(--card); padding: 20px 26px; border-radius: 16px;
       display: flex; flex-direction: column; align-items: center; gap: 12px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
     }
     .spinner {
       width: 34px; height: 34px; border: 3.5px solid var(--border);
@@ -40,29 +49,41 @@
     .loader-text { font-size: 14px; font-weight: 600; color: var(--text); }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 18px; }
+    .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
     .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-right { display: flex; align-items: center; gap: 6px; }
     .avatar {
-      width: 48px; height: 48px; border-radius: 50%; background: var(--accent);
+      width: 44px; height: 44px; border-radius: 50%; background: var(--accent);
       color: var(--accent-text); display: flex; align-items: center; justify-content: center;
-      font-size: 20px; font-weight: 700; flex-shrink: 0;
+      font-size: 18px; font-weight: 700; flex-shrink: 0;
     }
-    .master-name { font-size: 17px; font-weight: 700; }
+    .master-name { font-size: 16px; font-weight: 700; }
     .master-sub { font-size: 12px; color: var(--hint); margin-top: 2px; }
-    .admin-link {
-      font-size: 12px; font-weight: 600; color: var(--hint); text-decoration: none;
-      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); white-space: nowrap;
+    .icon-btn {
+      font-size: 13px; font-weight: 600; color: var(--text); background: var(--card); text-decoration: none;
+      padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); white-space: nowrap; cursor: pointer;
     }
-    .section-title { font-size: 13px; font-weight: 600; color: var(--hint); margin: 18px 0 10px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--hint); margin: 16px 0 8px; text-transform: uppercase; letter-spacing: 0.4px; }
     .card {
       background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 10px;
       border: 1.5px solid transparent; transition: 0.15s; cursor: pointer;
     }
+    .card.static { cursor: default; }
     .card.selected { border-color: var(--accent); }
+    .card.st-pending { border-left: 4px solid var(--orange); }
+    .card.st-confirmed { border-left: 4px solid var(--green); }
+    .card.st-completed { border-left: 4px solid var(--blue); opacity: 0.85; }
+    .card.st-cancelled { border-left: 4px solid var(--red); opacity: 0.65; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .service-name { font-size: 16px; font-weight: 600; }
     .service-meta { font-size: 13px; color: var(--hint); margin-top: 4px; }
     .price { font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .status { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
+    .status.pending { background: rgba(255,149,0,0.15); color: var(--orange); }
+    .status.confirmed { background: rgba(52,199,89,0.15); color: var(--green); }
+    .status.completed { background: rgba(0,122,255,0.15); color: var(--blue); }
+    .status.cancelled { background: rgba(255,59,48,0.15); color: var(--red); }
+
     .dates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
     .dates::-webkit-scrollbar { display: none; }
     .date-pill {
@@ -83,14 +104,25 @@
     .waitlist-box { text-align: center; padding: 18px; background: var(--card); border-radius: 14px; }
     .waitlist-box p { font-size: 14px; color: var(--hint); margin-bottom: 12px; }
     .btn {
-      width: 100%; padding: 15px; border: none; border-radius: 14px; background: var(--accent);
+      width: 100%; padding: 14px; border: none; border-radius: 14px; background: var(--accent);
       color: var(--accent-text); font-size: 16px; font-weight: 700; cursor: pointer;
     }
     .btn-outline { background: transparent; color: var(--accent); border: 1.5px solid var(--accent); }
     .bottom-bar {
-      position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px;
-      background: var(--card); border-top: 1px solid var(--border);
+      position: fixed; left: 0; right: 0; bottom: 58px; padding: 10px 16px;
+      background: var(--card); border-top: 1px solid var(--border); z-index: 40;
     }
+    .tabs {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 58px; display: flex; background: var(--card);
+      border-top: 1px solid var(--border); padding: 6px 0 8px; z-index: 50;
+    }
+    .tab {
+      flex: 1; text-align: center; font-size: 11px; font-weight: 600; color: var(--hint);
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .tab.active { color: var(--accent); }
+    .tab-icon { font-size: 19px; margin-bottom: 2px; }
+
     input, textarea {
       width: 100%; padding: 13px; border-radius: 12px; border: 1.5px solid var(--border);
       background: var(--bg); color: var(--text); font-size: 15px; margin-bottom: 10px;
@@ -109,6 +141,12 @@
       background: var(--card); padding: 12px; border-radius: 12px; margin-bottom: 20px;
       font-size: 14px; border: 1px solid var(--border);
     }
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #1c1c1e; color: #fff; padding: 10px 18px; border-radius: 20px;
+      font-size: 14px; font-weight: 600; z-index: 200; opacity: 0; transition: 0.2s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
@@ -119,6 +157,7 @@
       <div class="loader-text" id="loader-text">Загружаем расписание...</div>
     </div>
   </div>
+  <div class="toast" id="toast">Сохранено</div>
 
   <div class="header">
     <div class="header-left">
@@ -128,69 +167,203 @@
         <div class="master-sub" id="master-sub"></div>
       </div>
     </div>
-    <a href="admin.html" class="admin-link" onclick="Platform.haptic('light')">⚙️ Админ</a>
+    <div class="header-right">
+      <button class="icon-btn" id="theme-btn" onclick="toggleTheme()">🌙</button>
+      <a href="admin.html" class="icon-btn" onclick="Platform.haptic('light')">⚙️ Админ</a>
+    </div>
   </div>
 
-  <div id="step-select">
-    <div class="section-title">1. Выберите услугу</div>
-    <div id="services-list"></div>
+  <!-- ВКЛАДКА 1: ЗАПИСЬ -->
+  <div id="view-booking">
+    <div id="step-select">
+      <div class="section-title">1. Выберите услугу</div>
+      <div id="services-list"></div>
 
-    <div class="section-title">2. Дата (на 31 день вперёд)</div>
-    <div class="dates" id="dates-list"></div>
+      <div class="section-title">2. Дата (на 31 день вперёд)</div>
+      <div class="dates" id="dates-list"></div>
 
-    <div class="section-title">3. Свободные окошки</div>
-    <div id="slots-area"></div>
-  </div>
-
-  <div id="step-confirm" class="hidden">
-    <div class="back-link" onclick="Platform.haptic('light'); showStep('select')">← Изменить время</div>
-    <div class="card">
-      <div class="service-meta">Ваша запись:</div>
-      <div class="service-name" id="sum-service" style="margin-top:4px;"></div>
-      <div class="service-meta" id="sum-datetime" style="margin-top:6px; font-size:15px; color:var(--text);"></div>
-      <div class="price" id="sum-price" style="margin-top:8px;"></div>
+      <div class="section-title">3. Свободные окошки</div>
+      <div id="slots-area"></div>
     </div>
 
-    <div class="alert-box" id="api-error"></div>
+    <div id="step-confirm" class="hidden">
+      <div class="back-link" onclick="Platform.haptic('light'); showStep('select')">← Изменить время</div>
+      <div class="card static">
+        <div class="service-meta">Ваша запись:</div>
+        <div class="service-name" id="sum-service" style="margin-top:4px;"></div>
+        <div class="service-meta" id="sum-datetime" style="margin-top:6px; font-size:15px; color:var(--text);"></div>
+        <div class="price" id="sum-price" style="margin-top:8px;"></div>
+      </div>
 
-    <div class="section-title">Ваши контакты</div>
-    <input type="text" id="client-name" placeholder="Ваше имя *" oninput="clearErr('client-name','err-name')">
-    <div class="error-msg" id="err-name">Укажите ваше имя</div>
+      <div class="alert-box" id="api-error"></div>
 
-    <input type="tel" id="client-phone" placeholder="+7 (999) 000-00-00 *" oninput="clearErr('client-phone','err-phone')">
-    <div class="error-msg" id="err-phone">Введите корректный номер (минимум 10 цифр)</div>
+      <div class="section-title">Ваши контакты</div>
+      <input type="text" id="client-name" placeholder="Ваше имя *" oninput="clearErr('client-name','err-name')">
+      <div class="error-msg" id="err-name">Укажите ваше имя</div>
 
-    <textarea id="client-comment" rows="2" placeholder="Комментарий (необязательно)"></textarea>
-    <button class="btn" onclick="submitBooking()">Подтвердить запись</button>
+      <input type="tel" id="client-phone" placeholder="+7 (999) 000-00-00 *" oninput="clearErr('client-phone','err-phone')">
+      <div class="error-msg" id="err-phone">Введите корректный номер (минимум 10 цифр)</div>
+
+      <textarea id="client-comment" rows="2" placeholder="Комментарий (необязательно)"></textarea>
+      <button class="btn" onclick="submitBooking()">Подтвердить запись</button>
+    </div>
+
+    <div id="step-success" class="hidden success">
+      <div class="success-icon">✅</div>
+      <h2 id="success-title" style="margin-bottom:8px;">Вы записаны!</h2>
+      <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:16px;"></p>
+      <div class="address-box hidden" id="success-address"></div>
+      <button class="btn" onclick="Platform.haptic('light'); resetAndBack()">На главную</button>
+    </div>
   </div>
 
-  <div id="step-success" class="hidden success">
-    <div class="success-icon">✅</div>
-    <h2 id="success-title" style="margin-bottom:8px;">Вы записаны!</h2>
-    <p id="success-desc" style="color:var(--hint); font-size:15px; line-height:1.4; margin-bottom:16px;"></p>
-    <div class="address-box hidden" id="success-address"></div>
-    <button class="btn" onclick="Platform.haptic('light'); resetAndBack()">На главную</button>
+  <!-- ВКЛАДКА 2: ПРОФИЛЬ И ИСТОРИЯ КЛИЕНТА -->
+  <div id="view-profile" class="hidden">
+    <div class="section-title">Мои данные (заполняются автоматически)</div>
+    <div class="card static">
+      <label class="service-meta">Ваше имя</label>
+      <input type="text" id="prof-name" placeholder="Как к вам обращаться?">
+      <label class="service-meta">Номер телефона</label>
+      <input type="tel" id="prof-phone" placeholder="+7 (999) 000-00-00">
+      <button class="btn" onclick="saveClientProfile()">Сохранить данные</button>
+    </div>
+
+    <div class="row" style="margin: 18px 0 10px;">
+      <div class="section-title" style="margin:0;">Мои записи и история</div>
+      <button class="icon-btn" onclick="loadClientHistory(true)">🔄 Обновить</button>
+    </div>
+    <div id="client-history-list">
+      <p class="service-meta" style="text-align:center; padding:24px;">Укажите номер телефона выше, чтобы увидеть ваши записи.</p>
+    </div>
   </div>
 
   <div class="bottom-bar" id="bottom-bar">
     <button class="btn" id="next-btn" onclick="goToConfirm()" disabled style="opacity:0.5;">Выберите свободное окошко</button>
   </div>
 
+  <div class="tabs">
+    <div class="tab active" id="nav-booking" onclick="switchClientTab('booking')"><span class="tab-icon">📅</span>Запись</div>
+    <div class="tab" id="nav-profile" onclick="switchClientTab('profile')"><span class="tab-icon">👤</span>Профиль</div>
+  </div>
+
   <script>
     const currentUser = Platform.init();
-    if (currentUser.name) document.getElementById('client-name').value = currentUser.name;
 
-    let PROFILE = null;
-    let SERVICES = [];
-    let SCHEDULE = [];
-    let state = { service: null, dateIdx: 0, slot: null };
+    // === ПЕРЕКЛЮЧАТЕЛЬ ТЕМ ===
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('beauty_theme', theme);
+      document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+    function toggleTheme() {
+      Platform.haptic('light');
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+    applyTheme(localStorage.getItem('beauty_theme') || (window.Telegram?.WebApp?.colorScheme === 'dark' ? 'dark' : 'light'));
+
+    // === ПРОФИЛЬ КЛИЕНТА (localStorage) ===
+    const PROFILE_KEY = 'beauty_client_profile';
+    function getSavedProfile() {
+      try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}'); } catch { return {}; }
+    }
+    function syncProfileInputs() {
+      const saved = getSavedProfile();
+      const name = saved.name || currentUser.name || '';
+      const phone = saved.phone || '';
+      document.getElementById('client-name').value = name;
+      document.getElementById('client-phone').value = phone;
+      document.getElementById('prof-name').value = name;
+      document.getElementById('prof-phone').value = phone;
+    }
+    function saveProfileToStorage(name, phone) {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: name.trim(), phone: phone.trim() }));
+      syncProfileInputs();
+    }
+    function saveClientProfile() {
+      const name = document.getElementById('prof-name').value.trim();
+      const phone = document.getElementById('prof-phone').value.trim();
+      saveProfileToStorage(name, phone);
+      Platform.haptic('success');
+      showToast('Профиль сохранён');
+      loadClientHistory(true);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    }
 
     function setLoading(show, text = 'Загрузка...') {
       document.getElementById('loader-text').textContent = text;
       document.getElementById('loader').classList.toggle('hidden', !show);
     }
 
+    // === ПЕРЕКЛЮЧЕНИЕ ВКЛАДОК ===
+    let activeTab = 'booking';
+    let activeStep = 'select';
+
+    function switchClientTab(tab) {
+      Platform.haptic('light');
+      activeTab = tab;
+      document.getElementById('view-booking').classList.toggle('hidden', tab !== 'booking');
+      document.getElementById('view-profile').classList.toggle('hidden', tab !== 'profile');
+      document.getElementById('nav-booking').classList.toggle('active', tab === 'booking');
+      document.getElementById('nav-profile').classList.toggle('active', tab === 'profile');
+      document.getElementById('bottom-bar').classList.toggle('hidden', tab !== 'booking' || activeStep !== 'select');
+      if (tab === 'profile') loadClientHistory(false);
+    }
+
+    async function loadClientHistory(showLoader = false) {
+      const saved = getSavedProfile();
+      const listEl = document.getElementById('client-history-list');
+      if (!saved.phone || saved.phone.replace(/\D/g, '').length < 10) {
+        listEl.innerHTML = '<p class="service-meta" style="text-align:center; padding:24px;">Укажите номер телефона выше и нажмите «Сохранить», чтобы увидеть историю записей.</p>';
+        return;
+      }
+      if (showLoader) setLoading(true, 'Загружаем историю...');
+      else listEl.innerHTML = '<p class="service-meta" style="text-align:center; padding:24px;">Загружаем ваши записи...</p>';
+
+      try {
+        const items = await API.getClientHistory(saved.phone);
+        if (!items.length) {
+          listEl.innerHTML = '<p class="service-meta" style="text-align:center; padding:24px;">По этому номеру записей пока нет.</p>';
+          return;
+        }
+        const statusMap = {
+          pending: { text: 'Ожидает подтверждения', cls: 'pending' },
+          confirmed: { text: 'Подтверждена', cls: 'confirmed' },
+          completed: { text: 'Выполнена', cls: 'completed' },
+          cancelled: { text: 'Отменена', cls: 'cancelled' }
+        };
+        listEl.innerHTML = items.map(b => {
+          const st = statusMap[b.status] || { text: b.status, cls: 'pending' };
+          return `
+            <div class="card static st-${st.cls}">
+              <div class="row">
+                <div style="font-weight:700; font-size:15px;">${b.dateLabel} • ${b.time}</div>
+                <span class="status ${st.cls}">${st.text}</span>
+              </div>
+              <div class="service-name" style="margin-top:6px;">${b.service}</div>
+              <div class="service-meta">${Number(b.price).toLocaleString('ru')} ₽</div>
+            </div>`;
+        }).join('');
+      } catch (e) {
+        listEl.innerHTML = `<p class="service-meta" style="text-align:center; padding:24px; color:var(--red);">Ошибка загрузки: ${e.message}</p>`;
+      } finally {
+        if (showLoader) setLoading(false);
+      }
+    }
+
+    // === ОСНОВНАЯ ЛОГИКА ЗАПИСИ ===
+    let PROFILE = null;
+    let SERVICES = [];
+    let SCHEDULE = [];
+    let state = { service: null, dateIdx: 0, slot: null };
+
     async function init() {
+      syncProfileInputs();
       setLoading(true, 'Загружаем расписание...');
       try {
         const data = await API.getMasterPublic();
@@ -264,9 +437,10 @@
     function pickSlot(t) { Platform.haptic('medium'); state.slot = t; render(); }
 
     function showStep(name) {
+      activeStep = name;
       ['select', 'confirm', 'success'].forEach(s => document.getElementById('step-' + s).classList.add('hidden'));
       document.getElementById('step-' + name).classList.remove('hidden');
-      document.getElementById('bottom-bar').classList.toggle('hidden', name !== 'select');
+      document.getElementById('bottom-bar').classList.toggle('hidden', activeTab !== 'booking' || name !== 'select');
       document.getElementById('api-error').style.display = 'none';
     }
 
@@ -299,22 +473,25 @@
       }
       if (!valid) { Platform.haptic('error'); return; }
 
+      // Запоминаем имя и телефон в профиль
+      saveProfileToStorage(nameEl.value.trim(), phoneEl.value.trim());
+
       const d = SCHEDULE[state.dateIdx];
       setLoading(true, 'Сохраняем запись...');
       try {
-      const sources = { telegram: 'Telegram', vk: 'ВКонтакте', max: 'MAX', web: 'Сайт' };
-      const src = sources[Platform.getPlatform()] || 'Сайт';
-      const rawComment = document.getElementById('client-comment').value.trim();
-      const fullComment = rawComment ? `${src} • ${rawComment}` : `Из ${src}`;
-      const res = await API.createBooking({
-       serviceId: state.service.id,
-       dateIso: d.iso,
-       time: state.slot,
-       name: nameEl.value.trim(),
-       phone: phoneEl.value.trim(),
-       comment: fullComment
-     });
+        const sources = { telegram: 'Telegram', vk: 'ВКонтакте', max: 'MAX', web: 'Сайт' };
+        const src = sources[Platform.getPlatform()] || 'Сайт';
+        const rawComment = document.getElementById('client-comment').value.trim();
+        const fullComment = rawComment ? `${src} • ${rawComment}` : `Из ${src}`;
 
+        const res = await API.createBooking({
+          serviceId: state.service.id,
+          dateIso: d.iso,
+          time: state.slot,
+          name: nameEl.value.trim(),
+          phone: phoneEl.value.trim(),
+          comment: fullComment
+        });
 
         Platform.haptic('success');
         document.getElementById('success-title').textContent = 'Вы записаны!';
@@ -339,9 +516,10 @@
 
     async function joinWaitlist() {
       const d = SCHEDULE[state.dateIdx];
+      const saved = getSavedProfile();
       setLoading(true, 'Записываем в лист ожидания...');
       try {
-        await API.joinWaitlist({ dateIso: d.iso, name: currentUser.name || 'Клиент', phone: '' });
+        await API.joinWaitlist({ dateIso: d.iso, name: saved.name || currentUser.name || 'Клиент', phone: saved.phone || '' });
         Platform.haptic('success');
         document.getElementById('success-title').textContent = 'Вы в листе ожидания';
         document.getElementById('success-desc').textContent = `Как только освободится окошко на ${d.label}, бот сразу пришлёт уведомление.`;
