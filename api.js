@@ -23,6 +23,7 @@ const API = (() => {
     getMasterPublic: () => call('getMasterPublic'),
     createBooking: (payload) => call('createBooking', payload),
     joinWaitlist: (payload) => call('joinWaitlist', payload),
+    getClientHistory: (phone) => call('getClientHistory', { phone }),
     getAdminData: () => call('getAdminData'),
     updateBooking: (id, status) => call('updateBooking', { id, status }),
     addManualBooking: (payload) => call('addManualBooking', payload),
