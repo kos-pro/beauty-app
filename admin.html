@@ -20,6 +20,7 @@
       --green: #34c759;
       --orange: #ff9500;
       --red: #ff3b30;
+      --blue: #007aff;
     }
     [data-theme="light"] {
       --bg: #f4f4f7; --card: #ffffff; --text: #1c1c1e; --hint: #8e8e93; --border: rgba(0, 0, 0, 0.1);
@@ -58,19 +59,18 @@
     }
     .btn-ghost { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     .sort-bar {
-      display: flex; gap: 6px; margin-bottom: 14px; background: var(--card);
+      display: flex; gap: 4px; margin-bottom: 14px; background: var(--card);
       padding: 4px; border-radius: 12px; border: 1px solid var(--border);
     }
     .sort-pill {
-      flex: 1; text-align: center; padding: 8px 6px; border-radius: 9px; font-size: 13px;
-      font-weight: 600; color: var(--hint); cursor: pointer; transition: 0.15s;
+      flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; font-size: 12px;
+      font-weight: 600; color: var(--hint); cursor: pointer; transition: 0.15s; white-space: nowrap;
     }
     .sort-pill.active { background: var(--accent); color: var(--accent-text); }
     .day-group-title {
       font-size: 14px; font-weight: 700; color: var(--accent); margin: 14px 0 8px 2px;
     }
 
-    /* КАЛЕНДАРЬ ПО ДНЯМ */
     .cal-box {
       background: var(--card); border-radius: 14px; padding: 12px; margin-bottom: 14px;
       border: 1px solid var(--border);
@@ -79,9 +79,7 @@
       display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 6px;
       text-align: center; font-size: 11px; font-weight: 600; color: var(--hint);
     }
-    .cal-grid {
-      display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;
-    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
     .cal-cell {
       aspect-ratio: 1; border-radius: 10px; display: flex; flex-direction: column;
       align-items: center; justify-content: center; cursor: pointer; position: relative;
@@ -92,10 +90,7 @@
     .cal-cell.has-bookings { border-color: rgba(233, 30, 99, 0.4); }
     .cal-num { font-size: 14px; font-weight: 700; line-height: 1; }
     .cal-mon { font-size: 9px; opacity: 0.7; margin-top: 1px; }
-    .cal-dot {
-      width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
-      margin-top: 2px;
-    }
+    .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin-top: 2px; }
     .cal-cell.selected .cal-dot { background: var(--accent-text); }
 
     .card {
@@ -105,12 +100,16 @@
     .card.clickable { cursor: pointer; }
     .card.confirmed { border-left-color: var(--green); }
     .card.pending { border-left-color: var(--orange); }
+    .card.completed { border-left-color: var(--blue); opacity: 0.85; }
+    .card.cancelled { border-left-color: var(--red); opacity: 0.65; }
     .card.blocked { border-left-color: var(--red); opacity: 0.75; }
     .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .time-badge { font-size: 15px; font-weight: 700; }
     .status { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; }
     .status.confirmed { background: rgba(52,199,89,0.15); color: var(--green); }
     .status.pending { background: rgba(255,149,0,0.15); color: var(--orange); }
+    .status.completed { background: rgba(0,122,255,0.15); color: var(--blue); }
+    .status.cancelled { background: rgba(255,59,48,0.15); color: var(--red); }
     .status.blocked { background: rgba(255,59,48,0.15); color: var(--red); }
     .client-name { font-size: 16px; font-weight: 600; margin-top: 6px; }
     .meta { font-size: 13px; color: var(--hint); margin-top: 2px; }
@@ -124,6 +123,7 @@
       background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
     }
     .act-btn.danger { color: var(--red); }
+    .act-btn.primary { color: var(--blue); border-color: rgba(0,122,255,0.35); }
     .dates { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
     .dates::-webkit-scrollbar { display: none; }
     .date-pill {
@@ -217,6 +217,7 @@
       <div class="sort-pill active" id="sort-new" onclick="setSort('new')">Новые</div>
       <div class="sort-pill" id="sort-soon" onclick="setSort('soon')">Ближайшие</div>
       <div class="sort-pill" id="sort-days" onclick="setSort('days')">По дням</div>
+      <div class="sort-pill" id="sort-history" onclick="setSort('history')">История</div>
     </div>
 
     <div id="bookings-calendar" class="hidden"></div>
@@ -368,7 +369,6 @@
   <script>
     Platform.init();
 
-    // === ПЕРЕКЛЮЧАТЕЛЬ ТЕМ ===
     function applyTheme(theme) {
       document.documentElement.setAttribute('data-theme', theme);
       localStorage.setItem('beauty_theme', theme);
@@ -382,7 +382,7 @@
     applyTheme(localStorage.getItem('beauty_theme') || (window.Telegram?.WebApp?.colorScheme === 'dark' ? 'dark' : 'light'));
 
     let DATA = null;
-    let bookingSort = 'new'; // 'new' | 'soon' | 'days'
+    let bookingSort = 'new'; // 'new' | 'soon' | 'days' | 'history'
     let selectedBookingIso = null;
     let selectedDayIdx = 0;
     let editingExpenseId = null;
@@ -429,11 +429,10 @@
       });
     }
 
-    // === СОРТИРОВКА И РЕНДЕР ЗАЯВОК ===
     function setSort(mode) {
       Platform.haptic('light');
       bookingSort = mode;
-      ['new', 'soon', 'days'].forEach(m => document.getElementById('sort-' + m).classList.toggle('active', m === mode));
+      ['new', 'soon', 'days', 'history'].forEach(m => document.getElementById('sort-' + m).classList.toggle('active', m === mode));
       renderBookings();
     }
 
@@ -443,20 +442,33 @@
       renderBookings();
     }
 
-    function bookingCardHTML(b, hideDate = false) {
+    function bookingCardHTML(b, hideDate = false, isHistory = false) {
+      const statusText = {
+        pending: 'Новая',
+        confirmed: 'Подтвердила',
+        completed: 'Выполнена',
+        cancelled: 'Отменена'
+      }[b.status] || b.status;
+
+      let actionsHtml = '';
+      if (!isHistory) {
+        actionsHtml = `<div class="actions">
+          ${b.status === 'pending' ? `<button class="act-btn" onclick="updateBookingStatus('${b.id}', 'confirmed', 'Подтверждаем...', 'Подтверждено')">✅ Подтвердить</button>` : ''}
+          ${b.status === 'confirmed' ? `<button class="act-btn primary" onclick="updateBookingStatus('${b.id}', 'completed', 'Завершаем...', 'Перенесено в историю (+ в доход)')">🏁 Выполнено</button>` : ''}
+          <button class="act-btn danger" onclick="updateBookingStatus('${b.id}', 'cancelled', 'Отменяем...', 'Отменено, слот открыт')">✖ Отменить</button>
+        </div>`;
+      }
+
       return `
         <div class="card ${b.status}">
           <div class="row">
             <div class="time-badge">${hideDate ? b.time : `${b.dateLabel} • ${b.time}`}</div>
-            <span class="status ${b.status}">${b.status === 'confirmed' ? 'Подтвердила' : 'Новая'}</span>
+            <span class="status ${b.status}">${statusText}</span>
           </div>
           <div class="client-name">${b.name} ${b.phone ? `<span class="meta">(${b.phone})</span>` : ''}</div>
           <div class="meta">${b.service} • ${Number(b.price).toLocaleString('ru')} ₽</div>
           ${b.note ? `<div class="note">${b.note}</div>` : ''}
-          <div class="actions">
-            ${b.status === 'pending' ? `<button class="act-btn" onclick="confirmBooking('${b.id}')">✅ Подтвердить</button>` : ''}
-            <button class="act-btn danger" onclick="cancelBooking('${b.id}')">✖ Отменить</button>
-          </div>
+          ${actionsHtml}
         </div>`;
     }
 
@@ -464,7 +476,19 @@
       const calEl = document.getElementById('bookings-calendar');
       const container = document.getElementById('bookings-list');
 
-      // 1. ПО ДНЯМ (Календарь-квадратики)
+      // ИСТОРИЯ (выполненные и отменённые)
+      if (bookingSort === 'history') {
+        calEl.classList.add('hidden');
+        const hist = DATA.history || [];
+        if (!hist.length) {
+          container.innerHTML = '<p class="meta" style="text-align:center; padding:30px;">История выполненных и отменённых заявок пока пуста</p>';
+          return;
+        }
+        container.innerHTML = hist.map(b => bookingCardHTML(b, false, true)).join('');
+        return;
+      }
+
+      // ПО ДНЯМ (Календарь)
       if (bookingSort === 'days') {
         calEl.classList.remove('hidden');
         const bookedDates = new Set(DATA.bookings.map(b => b.dateIso));
@@ -499,7 +523,7 @@
 
         container.innerHTML = `<div class="day-group-title">📅 ${curDay ? curDay.label : selectedBookingIso}</div>` +
           (dayBookings.length
-            ? dayBookings.map(b => bookingCardHTML(b, true)).join('')
+            ? dayBookings.map(b => bookingCardHTML(b, true, false)).join('')
             : '<p class="meta" style="text-align:center; padding:24px;">На этот день записей нет</p>');
         return;
       }
@@ -511,14 +535,10 @@
       }
 
       const list = [...DATA.bookings];
-
-      // 2. НОВЫЕ
       if (bookingSort === 'new') {
         list.sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1) || Number(b.id) - Number(a.id));
-        container.innerHTML = list.map(b => bookingCardHTML(b, false)).join('');
-      }
-      // 3. БЛИЖАЙШИЕ (сгруппировано с заголовками дат)
-      else {
+        container.innerHTML = list.map(b => bookingCardHTML(b, false, false)).join('');
+      } else {
         list.sort((a, b) => (a.dateIso + ' ' + a.time).localeCompare(b.dateIso + ' ' + b.time));
         const groups = {};
         list.forEach(b => {
@@ -528,30 +548,19 @@
         });
         container.innerHTML = Object.entries(groups).map(([dayLabel, items]) => `
           <div class="day-group-title">📅 ${dayLabel}</div>
-          ${items.map(b => bookingCardHTML(b, true)).join('')}
+          ${items.map(b => bookingCardHTML(b, true, false)).join('')}
         `).join('');
       }
     }
 
-    async function confirmBooking(id) {
+    async function updateBookingStatus(id, status, loaderText, toastText) {
       Platform.haptic('medium');
-      await runWithLoader('Подтверждаем...', async () => {
-        await API.updateBooking(id, 'confirmed');
-        DATA = await API.getAdminData();
-        renderBookings();
-        Platform.haptic('success');
-        showToast('Подтверждено');
-      });
-    }
-
-    async function cancelBooking(id) {
-      Platform.haptic('medium');
-      await runWithLoader('Отменяем запись...', async () => {
-        await API.updateBooking(id, 'cancelled');
+      await runWithLoader(loaderText, async () => {
+        await API.updateBooking(id, status);
         DATA = await API.getAdminData();
         renderBookings(); renderSlots(); renderFinance();
         Platform.haptic('success');
-        showToast('Отменено, слот открыт');
+        showToast(toastText);
       });
     }
 
@@ -574,7 +583,6 @@
       });
     }
 
-    // === ОКОШКИ И СПИСОК НА 30 ДНЕЙ ===
     function formatWindowsText(daysCount) {
       let lines = [];
       DATA.schedule.slice(0, daysCount).forEach(d => {
@@ -618,7 +626,6 @@
       navigator.clipboard.writeText(text).then(() => showToast(`Окошки на ${daysCount} дн. скопированы!`));
     }
 
-    // === КЛИЕНТЫ, ФИНАНСЫ, ПРОФИЛЬ ===
     function renderClients() {
       document.getElementById('clients-list').innerHTML = DATA.clients.map(c => `
         <div class="card clickable ${c.blacklisted ? 'blocked' : ''}" onclick="openClientModal('${c.id}')">
